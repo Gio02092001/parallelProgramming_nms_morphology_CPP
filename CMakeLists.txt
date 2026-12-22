@@ -1,15 +1,13 @@
 cmake_minimum_required(VERSION 3.20)
 project(parallel_nms_morph LANGUAGES CXX)
 
-# The compiler is chosen at configure time (-DCMAKE_CXX_COMPILER=clang++ or g++),
-# see scripts/build.sh. Measurements use clang++ with libomp; g++ is used for
-# ASan, UBSan and for repeating the best variants.
+# Use scripts/build.sh to choose the compiler (clang++ or g++) and the build.
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# Debug and release builds are never compared: Release unless asked otherwise.
+# Release by default: debug builds are not valid for measurements.
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
@@ -24,22 +22,21 @@ find_package(OpenMP REQUIRED)
 set(PP_IS_CLANG $<CXX_COMPILER_ID:Clang>)
 set(PP_IS_GCC $<CXX_COMPILER_ID:GNU>)
 
-# Every target links pp_flags and gets the same flags and OpenMP runtime.
+# Common flags and OpenMP: every executable links pp_flags.
 add_library(pp_flags INTERFACE)
 target_link_libraries(pp_flags INTERFACE OpenMP::OpenMP_CXX)
 target_compile_options(pp_flags INTERFACE
     -Wall -Wextra
-    # No FMA contraction: parallel and sequential results stay bit-identical.
+    # No FMA, so parallel and sequential results can be compared bit by bit.
     -ffp-contract=off)
-# Release keeps CMake's -O3 -DNDEBUG; -ffast-math is never used.
+# No -ffast-math: it can change the order of floating-point operations.
 
 target_compile_options(pp_flags INTERFACE -march=native)
 
 if(PP_VECTORIZE)
     target_compile_definitions(pp_flags INTERFACE PP_VECTORIZE=1)
 else()
-    # omp simd vectorizes even with these flags, so the code also hides the
-    # pragma behind PP_VECTORIZE=0.
+    # These flags turn off auto-vectorization, but not omp simd.
     target_compile_definitions(pp_flags INTERFACE PP_VECTORIZE=0)
     target_compile_options(pp_flags INTERFACE
         $<${PP_IS_CLANG}:-fno-vectorize -fno-slp-vectorize>
@@ -53,14 +50,13 @@ if(PP_VEC_REPORT)
 endif()
 
 if(PP_SANITIZER STREQUAL "thread")
-    # TSan understands OpenMP barriers only with clang and libarcher.
+    # With g++, TSan reports false races in OpenMP code.
     if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
         message(FATAL_ERROR "PP_SANITIZER=thread needs clang++ (libgomp gives false races)")
     endif()
     target_compile_options(pp_flags INTERFACE -fsanitize=thread -g -fno-omit-frame-pointer)
     target_link_options(pp_flags INTERFACE -fsanitize=thread)
-    # Without libarcher TSan reports false races inside libomp; under WSL2 it
-    # may also need ASLR disabled (setarch -R). Tests get both via pp_add_test.
+    # TSan needs libarcher to understand OpenMP, and ASLR disabled under WSL2.
     get_filename_component(pp_omp_dir "${OpenMP_omp_LIBRARY}" DIRECTORY)
     find_library(PP_ARCHER_LIBRARY archer HINTS "${pp_omp_dir}" REQUIRED)
     set(PP_TEST_ENV "OMP_TOOL_LIBRARIES=${PP_ARCHER_LIBRARY}"
@@ -70,8 +66,7 @@ elseif(PP_SANITIZER STREQUAL "address")
     target_compile_options(pp_flags INTERFACE -fsanitize=address -g -fno-omit-frame-pointer)
     target_link_options(pp_flags INTERFACE -fsanitize=address)
 elseif(PP_SANITIZER STREQUAL "undefined")
-    # Without -fno-sanitize-recover UBSan prints the error and exits 0, so
-    # ctest would pass.
+    # Stop at the first error, otherwise the test would pass.
     target_compile_options(pp_flags INTERFACE -fsanitize=undefined -fno-sanitize-recover=all
                                               -g -fno-omit-frame-pointer)
     target_link_options(pp_flags INTERFACE -fsanitize=undefined -fno-sanitize-recover=all)
@@ -81,13 +76,15 @@ endif()
 
 enable_testing()
 
-# pp_add_test(<target>): registers a test executable with the sanitizer setup.
+# Adds an executable to ctest, with the settings needed by the sanitizer.
 function(pp_add_test target)
     add_test(NAME ${target} COMMAND ${PP_TEST_LAUNCHER} $<TARGET_FILE:${target}>)
     if(PP_TEST_ENV)
         set_tests_properties(${target} PROPERTIES ENVIRONMENT "${PP_TEST_ENV}")
     endif()
 endfunction()
+
+add_subdirectory(tests)
 
 message(STATUS "pp: compiler ${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}, "
                "build ${CMAKE_BUILD_TYPE}, vectorize ${PP_VECTORIZE}, "

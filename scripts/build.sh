@@ -2,8 +2,7 @@
 # Configure, build and test one build of the project.
 # Usage: bash scripts/build.sh [clang|gcc] [vec|novec] [extra CMake arguments...]
 # Example: bash scripts/build.sh clang novec -DPP_VEC_REPORT=ON
-# A sanitizer build gets its own directory (build-clang-vec-thread), so it
-# never replaces the binaries used for measurements.
+# Each build has its own folder, e.g. build-clang-vec or build-clang-vec-thread.
 set -euo pipefail
 
 compiler="${1:-clang}"
@@ -31,10 +30,9 @@ done
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 dir="$root/build-$compiler-$mode${sanitizer:+-$sanitizer}"
 
-# CMake keeps options in its cache: every option is passed explicitly, so a
-# later call without -D does not inherit an earlier value.
+# Set all options at each call, because CMake remembers the old values.
 cmake -S "$root" -B "$dir" -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_CXX_COMPILER="$cxx" -DPP_VECTORIZE="$vectorize" \
     -DPP_VEC_REPORT=OFF -DPP_SANITIZER= "$@"
 cmake --build "$dir" -j "$(nproc)"
-ctest --test-dir "$dir" --output-on-failure --no-tests=ignore
+ctest --test-dir "$dir" --output-on-failure --no-tests=error
