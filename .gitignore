@@ -1,0 +1,9 @@
+# Build outputs, downloaded datasets, editor and OS files.
+build*/
+cmake-build-*/
+data/raw/
+__pycache__/
+.idea/
+.vscode/
+.DS_Store
+__MACOSX/
