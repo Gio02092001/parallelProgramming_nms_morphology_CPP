@@ -24,6 +24,7 @@ set(PP_IS_GCC $<CXX_COMPILER_ID:GNU>)
 
 # Common flags and OpenMP: every executable links pp_flags.
 add_library(pp_flags INTERFACE)
+target_include_directories(pp_flags INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(pp_flags INTERFACE OpenMP::OpenMP_CXX)
 target_compile_options(pp_flags INTERFACE
     -Wall -Wextra
