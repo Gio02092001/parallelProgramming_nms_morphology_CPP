@@ -44,6 +44,12 @@ int main() {
     set_schedule(parse_schedule("dynamic"));
     CHECK(get_schedule().kind == "dynamic");
     CHECK(get_schedule().chunk == 1);
+    // The runtime is also asked directly: the same mistake in set_schedule and
+    // get_schedule, e.g. dynamic and guided swapped, would not show above.
+    omp_sched_t kind;
+    int chunk;
+    omp_get_schedule(&kind, &chunk);
+    CHECK(kind == omp_sched_dynamic);
 
     // A schedule set by someone else is not reported as one of ours.
     omp_set_schedule(omp_sched_auto, 0);
