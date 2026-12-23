@@ -3,8 +3,11 @@
 #include "check.hpp"
 #include "common/build_info.hpp"
 
-// Compares the names written by CMake with the macros set by the compiler and
-// with the sanitizer of the build, which is the argument if there is one.
+/// Compares the names written by CMake with the macros set by the compiler and with the sanitizer
+/// of the build.
+/// @param argc number of arguments
+/// @param argv name of the program and, if the build has one, name of the sanitizer
+/// @return 0 if all checks passed, 1 otherwise
 int main(int argc, char* argv[]) {
     const std::string build = BUILD_NAME;
     const std::string compiler = COMPILER_NAME;

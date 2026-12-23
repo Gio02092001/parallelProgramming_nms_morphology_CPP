@@ -6,7 +6,10 @@
 #include "check.hpp"
 #include "common/cli.hpp"
 
-// Reads the words as the arguments that follow the name of a program.
+/// Reads some words as the arguments that follow the name of a program.
+/// @param words the arguments
+/// @return the options, with threads, reps and csv as accepted names
+/// @throws std::invalid_argument if Options refuses the words
 Options read_options(std::vector<const char*> words) {
     const std::map<std::string, std::string> defaults = {
         {"threads", "4"}, {"reps", "10"}, {"csv", "results.csv"}};
@@ -14,7 +17,9 @@ Options read_options(std::vector<const char*> words) {
     return Options(static_cast<int>(words.size()), words.data(), defaults);
 }
 
-// Returns true if the words are refused.
+/// Checks that wrong arguments are refused.
+/// @param words the arguments that follow the name of the program
+/// @return true if Options refuses them
 bool is_rejected(const std::vector<const char*> &words) {
     try {
         read_options(words);
@@ -24,7 +29,9 @@ bool is_rejected(const std::vector<const char*> &words) {
     return false;
 }
 
-// Returns true if parse_positive refuses the text.
+/// Checks that a wrong number is refused.
+/// @param text the number as text
+/// @return true if parse_positive refuses it
 bool is_not_positive(const std::string &text) {
     try {
         parse_positive(text);
@@ -34,6 +41,8 @@ bool is_not_positive(const std::string &text) {
     return false;
 }
 
+/// Checks the reading of the options and of the positive integers.
+/// @return 0 if all checks passed, 1 otherwise
 int main() {
     // Without arguments every option has its default.
     const Options none = read_options({});

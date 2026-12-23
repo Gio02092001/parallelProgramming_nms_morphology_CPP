@@ -16,7 +16,9 @@
 #include "check.hpp"
 #include "common/csv.hpp"
 
-// Returns the lines of a file.
+/// Reads a text file.
+/// @param path the file
+/// @return its lines, without the newlines
 std::vector<std::string> read_lines(const std::string &path) {
     std::ifstream file(path);
     std::vector<std::string> lines;
@@ -27,7 +29,9 @@ std::vector<std::string> read_lines(const std::string &path) {
     return lines;
 }
 
-// Returns the cells of a CSV line, including the empty ones.
+/// Divides a CSV line.
+/// @param line the line, without the newline
+/// @return its cells, including the empty ones
 std::vector<std::string> split(const std::string &line) {
     std::vector<std::string> cells(1);
     for (const char c: line) {
@@ -40,7 +44,11 @@ std::vector<std::string> split(const std::string &line) {
     return cells;
 }
 
-// Returns the cell of a column in a line, looking the column up in the header.
+/// Finds a cell, looking its column up in the header.
+/// @param lines all the lines of the file: the first is the header
+/// @param line index of the line, from 1 for the first row after the header
+/// @param column name of the column
+/// @return the text of the cell
 std::string cell(const std::vector<std::string> &lines, const int line, const std::string &column) {
     const std::vector<std::string> names = split(lines.at(0));
     const std::vector<std::string> cells = split(lines.at(line));
@@ -48,14 +56,19 @@ std::string cell(const std::vector<std::string> &lines, const int line, const st
     return cells.at(position);
 }
 
-// Returns the seconds since 1970 of a timestamp written in UTC.
+/// Converts a timestamp written in UTC.
+/// @param text the timestamp, e.g. 2026-12-23T14:03:05Z
+/// @return the seconds since 1970
 std::time_t read_utc(const std::string &text) {
     std::tm parts{};
     strptime(text.c_str(), "%Y-%m-%dT%H:%M:%SZ", &parts);
     return timegm(&parts);
 }
 
-// Returns true if the writer refuses the row.
+/// Checks that a wrong row is refused.
+/// @param writer the writer of the file
+/// @param row the row to write
+/// @return true if the writer refuses it
 bool is_rejected(CsvWriter &writer, const CsvRow &row) {
     try {
         writer.write(row);
@@ -65,7 +78,9 @@ bool is_rejected(CsvWriter &writer, const CsvRow &row) {
     return false;
 }
 
-// Returns true if the file cannot be used by a writer.
+/// Checks that a wrong file is refused.
+/// @param path the file
+/// @return true if CsvWriter cannot use it
 bool cannot_open(const std::string &path) {
     try {
         CsvWriter writer(path);
@@ -75,6 +90,8 @@ bool cannot_open(const std::string &path) {
     return false;
 }
 
+/// Checks the files written by CsvWriter and the texts of their cells.
+/// @return 0 if all checks passed, 1 otherwise
 int main() {
     // The files are written in the working folder, different for each build.
     const std::string path = "test_csv.csv";

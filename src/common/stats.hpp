@@ -17,9 +17,11 @@ struct Stats {
     double cv; // coefficient of variation: stddev / mean
 };
 
-// Returns the largest r such that the interval from the r-th smallest to the
-// r-th largest of n values contains the median with probability at least 95%.
-// Returns 0 if n is less than 6, because no interval is wide enough.
+/// Finds the position r of the ends of the 95% confidence interval of the median: the interval
+/// goes from the r-th smallest to the r-th largest value.
+/// @param n number of values
+/// @return the largest r, counted from 1, for which the interval contains the median with
+///         probability at least 95%, or 0 if n is less than 6, because no interval is wide enough
 inline int median_ci_rank(const int n) {
     // Each value is below the median with probability 1/2, so the number of
     // values below it is binomial. The interval misses the median if fewer than
@@ -37,8 +39,10 @@ inline int median_ci_rank(const int n) {
     return r;
 }
 
-// Returns the statistics of the values, which must not be empty. A statistic
-// that needs more values is NaN: the interval needs 6, stddev and cv need 2.
+/// Computes the statistics of the repetitions of one configuration.
+/// @param values the measurements, at least one, in any order
+/// @return the statistics, in the unit of the values (cv has no unit). One that needs more values
+///         is NaN: the interval needs 6, stddev and cv need 2
 inline Stats summarize(std::vector<double> values) {
     const double nan = std::numeric_limits<double>::quiet_NaN();
     const int n = static_cast<int>(values.size());

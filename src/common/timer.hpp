@@ -13,23 +13,27 @@ struct RunTime {
     double cpu_s;  // CPU time of the process, summed over its threads
 };
 
-// Returns the elapsed time in seconds from a fixed but unknown moment: only the
-// difference of two calls has a meaning. steady_clock never goes back, while
-// omp_get_wtime of libomp follows the system clock, which can be adjusted.
+/// Reads the clock used for the elapsed time. steady_clock never goes back, while omp_get_wtime
+/// of libomp follows the system clock, which can be adjusted.
+/// @return seconds from a fixed but unknown moment: only the difference of two calls has a meaning
 inline double wall_time() {
     const auto now = std::chrono::steady_clock::now().time_since_epoch();
     return std::chrono::duration<double>(now).count();
 }
 
-// Returns the CPU time in seconds used so far by all the threads of the process.
-// It includes the threads that wait actively, e.g. at a barrier.
+/// Reads the CPU time of the process.
+/// @return seconds used so far, summed over all the threads. They include the threads that wait
+///         actively, e.g. at a barrier
 inline double cpu_time() {
     return static_cast<double>(std::clock()) / CLOCKS_PER_SEC;
 }
 
-// Calls run() once and returns its times. Input, output and allocations must
-// stay outside run. Its result must be used later, or the compiler can remove
-// the computation.
+/// Runs a computation once and measures it.
+/// @tparam Function type of run, deduced by the compiler
+/// @param run function without arguments that does the computation. Input, output and allocations
+///        must stay outside it. Its result must be used later, or the compiler can remove the
+///        computation
+/// @return wall and CPU time of the run
 template <typename Function>
 RunTime time_run(const Function &run) {
     const double cpu_start = cpu_time();
@@ -40,8 +44,11 @@ RunTime time_run(const Function &run) {
     return {wall_end - wall_start, cpu_end - cpu_start};
 }
 
-// Calls run() WARMUP_RUNS times without recording, then repetitions times.
-// Returns the times of the recorded runs, in order of execution.
+/// Runs a computation WARMUP_RUNS times without recording, then repeats and measures it.
+/// @tparam Function type of run, deduced by the compiler
+/// @param repetitions number of recorded runs
+/// @param run function to measure, with the same rules as in time_run
+/// @return times of the recorded runs, in order of execution
 template <typename Function>
 std::vector<RunTime> measure(const int repetitions, const Function &run) {
     for (int i = 0; i < WARMUP_RUNS; i++) {

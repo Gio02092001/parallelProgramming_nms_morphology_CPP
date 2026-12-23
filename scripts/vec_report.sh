@@ -15,6 +15,11 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 # Builds one mode from scratch: the report is printed only for compiled files.
 # -Otarget keeps the output of files compiled at the same time separate.
+# Arguments:
+#   $1  name of the mode, vec or novec
+#   $2  value of PP_VECTORIZE, ON or OFF
+# Outputs:
+#   the file report.log in the build folder; if the build fails, prints it and stops the script
 build_report() {
     local mode="$1" vectorize="$2"
     local dir="$root/build-report-$compiler-$mode"
@@ -28,6 +33,11 @@ build_report() {
 
 # Prints the project lines of a log that contain a text, without repetitions.
 # awk is used because grep fails when it finds nothing, the expected novec case.
+# Arguments:
+#   $1  the log file
+#   $2  the text to look for
+# Outputs:
+#   the lines found, sorted by file and line number, with paths from the project folder
 find_loops() {
     awk -v root="$root/" -v text="$2" \
         'index($0, root) == 1 && index($0, text) { print substr($0, length(root) + 1) }' \

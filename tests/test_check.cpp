@@ -1,5 +1,7 @@
 #include "check.hpp"
 
+/// Checks that CHECK counts only the false conditions.
+/// @return 0 if CHECK works, 1 otherwise
 int main() {
     // A true condition is not counted.
     CHECK(true);

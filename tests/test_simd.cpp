@@ -3,9 +3,12 @@
 #include "check.hpp"
 #include "common/simd.hpp"
 
-// Returns the sum of the n elements of a. Without the pragma the compiler adds
-// one element at a time, to keep the order of the float sums. In the vec build
-// g++ still reports such a loop as vectorized, clang++ does not.
+/// Adds the elements of an array. Without the pragma the compiler adds one element at a time, to
+/// keep the order of the float sums. In the vec build g++ still reports such a loop as vectorized,
+/// clang++ does not.
+/// @param a the array
+/// @param n number of elements
+/// @return the sum
 float sum_simd(const float* a, const int n) {
     float sum = 0.0f;
     PP_SIMD(reduction(+ : sum))
@@ -15,7 +18,9 @@ float sum_simd(const float* a, const int n) {
     return sum;
 }
 
-// Adds 1 to the n elements of a. Called by all the threads of a parallel region.
+/// Adds 1 to each element of an array. Called by all the threads of a parallel region.
+/// @param a the array, modified
+/// @param n number of elements
 void increment_for_simd(int* a, const int n) {
     PP_FOR_SIMD(schedule(static, 16))
     for (int i = 0; i < n; i++) {
@@ -23,6 +28,8 @@ void increment_for_simd(int* a, const int n) {
     }
 }
 
+/// Checks the results of loops with PP_SIMD and PP_FOR_SIMD.
+/// @return 0 if all checks passed, 1 otherwise
 int main() {
     const int n = 1003; // not a multiple of the vector length
 

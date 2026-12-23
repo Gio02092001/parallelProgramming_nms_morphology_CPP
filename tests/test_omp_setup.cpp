@@ -7,7 +7,9 @@
 #include "check.hpp"
 #include "common/omp_setup.hpp"
 
-// Returns true if parse_schedule rejects the text.
+/// Checks that a wrong schedule is refused.
+/// @param text the schedule as text
+/// @return true if parse_schedule refuses it
 bool is_rejected(const std::string &text) {
     try {
         parse_schedule(text);
@@ -17,7 +19,9 @@ bool is_rejected(const std::string &text) {
     return false;
 }
 
-// Returns the thread that executes each of n iterations of a runtime loop.
+/// Runs a loop with schedule(runtime) and records who executes each iteration.
+/// @param n number of iterations
+/// @return for each iteration, the number of the thread that executed it
 std::vector<int> iteration_owners(const int n) {
     std::vector<int> owners(n);
 #pragma omp parallel for default(none) shared(owners, n) schedule(runtime)
@@ -27,6 +31,8 @@ std::vector<int> iteration_owners(const int n) {
     return owners;
 }
 
+/// Checks the setting and the reading of schedule and number of threads.
+/// @return 0 if all checks passed, 1 otherwise
 int main() {
     // The schedule read from the runtime is the one that was set.
     const std::vector<std::string> kinds = {"static", "dynamic", "guided"};

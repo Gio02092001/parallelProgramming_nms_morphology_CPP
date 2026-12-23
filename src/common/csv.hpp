@@ -66,22 +66,27 @@ inline constexpr const char* SPIN_VARIABLE = "KMP_BLOCKTIME";
 inline constexpr const char* SPIN_VARIABLE = "GOMP_SPINCOUNT";
 #endif
 
-// Returns the shortest text that reads back as exactly the same number.
+/// Converts a number to text without losing digits.
+/// @param value the number
+/// @return the shortest text that reads back as exactly the same number
 inline std::string to_text(const double value) {
     char text[32];
     const std::to_chars_result result = std::to_chars(text, text + sizeof(text), value);
     return std::string(text, result.ptr);
 }
 
-// Returns the value of an environment variable, or "default" if it is not set
-// or empty: both OpenMP runtimes ignore an empty value.
+/// Reads an environment variable.
+/// @param name name of the variable
+/// @return its value, or "default" if it is not set or empty: both OpenMP runtimes ignore an
+///         empty value
 inline std::string environment_value(const char* name) {
     const char* value = std::getenv(name);
     if (value == nullptr || value[0] == '\0') return "default";
     return value;
 }
 
-// Returns the current time in UTC, e.g. 2026-12-23T14:03:05Z.
+/// Reads the current time.
+/// @return the time in UTC, e.g. 2026-12-23T14:03:05Z
 inline std::string utc_timestamp() {
     const std::time_t now = std::time(nullptr);
     std::tm parts{};
@@ -94,9 +99,10 @@ inline std::string utc_timestamp() {
 // Appends rows to a CSV file, so that new repetitions do not delete old ones.
 class CsvWriter {
   public:
-    // Opens the file and writes the header if the file is new or empty. Throws
-    // std::runtime_error if it cannot be opened, if it has another header or if
-    // its last line has no newline.
+    /// Opens the file and writes the header if the file is new or empty.
+    /// @param path the CSV file; its folder must exist
+    /// @throws std::runtime_error if the file cannot be opened, if it has another header or if its
+    ///         last line has no newline
     explicit CsvWriter(const std::string &path) {
         const std::string header = join(CSV_COLUMNS);
 
@@ -116,10 +122,12 @@ class CsvWriter {
         if (!has_header) write_line(header);
     }
 
-    // Writes one row. build, compiler, wait_policy, spin and timestamp are
-    // filled here. Throws std::invalid_argument if the row has one of these or
-    // an unknown column, or a value with a comma, a quote or a newline, and
-    // std::runtime_error if the file cannot be written.
+    /// Writes one row. The columns build, compiler, wait_policy, spin and timestamp are filled
+    /// here.
+    /// @param row the other values, by column name; a missing column is left empty
+    /// @throws std::invalid_argument if row has one of the columns filled here or an unknown
+    ///         one, or a value with a comma, a quote or a newline
+    /// @throws std::runtime_error if the file cannot be written
     void write(CsvRow row) {
         const CsvRow automatic = {{"build", BUILD_NAME},
                                   {"compiler", COMPILER_NAME},
@@ -149,7 +157,9 @@ class CsvWriter {
     }
 
   private:
-    // Returns the cells separated by commas.
+    /// Builds a line of the file.
+    /// @param cells the values, at least one
+    /// @return the cells separated by commas, without the newline
     static std::string join(const std::vector<std::string> &cells) {
         std::string line = cells[0];
         for (int i = 1; i < static_cast<int>(cells.size()); i++) {
@@ -158,7 +168,9 @@ class CsvWriter {
         return line;
     }
 
-    // Writes a line and flushes it, so a crash does not lose the previous ones.
+    /// Writes a line and flushes it, so a crash does not lose the previous ones.
+    /// @param line the text, without the newline
+    /// @throws std::runtime_error if the file cannot be written
     void write_line(const std::string &line) {
         file << line << '\n'
              << std::flush;

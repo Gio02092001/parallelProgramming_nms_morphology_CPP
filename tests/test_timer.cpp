@@ -6,18 +6,23 @@
 #include "check.hpp"
 #include "common/timer.hpp"
 
-// Stops the calling thread for the given time, without using the CPU.
+/// Stops the calling thread without using the CPU.
+/// @param ms how long, in milliseconds
 void sleep_ms(const int ms) {
     std::this_thread::sleep_for(std::chrono::milliseconds(ms));
 }
 
-// Returns the time in seconds of a system clock, read without timer.hpp.
+/// Reads a system clock without timer.hpp.
+/// @param clock identifier of the clock, e.g. CLOCK_MONOTONIC
+/// @return its time in seconds
 double read_clock(const clockid_t clock) {
     timespec now;
     clock_gettime(clock, &now);
     return static_cast<double>(now.tv_sec) + 1e-9 * static_cast<double>(now.tv_nsec);
 }
 
+/// Checks the clocks and the number of runs of measure.
+/// @return 0 if all checks passed, 1 otherwise
 int main() {
     // A sleeping thread uses wall time but almost no CPU time. This check comes
     // before any parallel region, because idle OpenMP threads can use the CPU.

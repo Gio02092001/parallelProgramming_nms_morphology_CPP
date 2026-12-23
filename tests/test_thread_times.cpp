@@ -7,6 +7,8 @@
 #include "common/thread_times.hpp"
 #include "common/timer.hpp"
 
+/// Checks the times recorded for each thread.
+/// @return 0 if all checks passed, 1 otherwise
 int main() {
     ThreadTimes times(4);
     CHECK(times.max() == 0.0);

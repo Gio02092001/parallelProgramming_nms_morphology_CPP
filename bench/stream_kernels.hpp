@@ -7,7 +7,10 @@
 // Factor of scale and triad.
 inline constexpr double STREAM_SCALAR = 3.0;
 
-// Computes c = a. The unnamed parameter keeps one signature for all kernels.
+/// Computes c = a. The unnamed parameter is not used: it keeps one signature for all kernels.
+/// @param c output array, overwritten
+/// @param a input array
+/// @param n number of elements of each array
 inline void stream_copy_omp(double* __restrict__ c, const double* __restrict__ a, const double*,
                             const int n) {
 #pragma omp parallel for default(none) shared(c, a, n) schedule(static)
@@ -16,7 +19,10 @@ inline void stream_copy_omp(double* __restrict__ c, const double* __restrict__ a
     }
 }
 
-// Computes c = STREAM_SCALAR * a.
+/// Computes c = STREAM_SCALAR * a. The unnamed parameter is not used, as in stream_copy_omp.
+/// @param c output array, overwritten
+/// @param a input array
+/// @param n number of elements of each array
 inline void stream_scale_omp(double* __restrict__ c, const double* __restrict__ a, const double*,
                              const int n) {
 #pragma omp parallel for default(none) shared(c, a, n) schedule(static)
@@ -25,7 +31,11 @@ inline void stream_scale_omp(double* __restrict__ c, const double* __restrict__ 
     }
 }
 
-// Computes c = a + b.
+/// Computes c = a + b.
+/// @param c output array, overwritten
+/// @param a first input array
+/// @param b second input array
+/// @param n number of elements of each array
 inline void stream_add_omp(double* __restrict__ c, const double* __restrict__ a,
                            const double* __restrict__ b, const int n) {
 #pragma omp parallel for default(none) shared(c, a, b, n) schedule(static)
@@ -34,7 +44,11 @@ inline void stream_add_omp(double* __restrict__ c, const double* __restrict__ a,
     }
 }
 
-// Computes c = a + STREAM_SCALAR * b.
+/// Computes c = a + STREAM_SCALAR * b.
+/// @param c output array, overwritten
+/// @param a first input array
+/// @param b second input array, multiplied by STREAM_SCALAR
+/// @param n number of elements of each array
 inline void stream_triad_omp(double* __restrict__ c, const double* __restrict__ a,
                              const double* __restrict__ b, const int n) {
 #pragma omp parallel for default(none) shared(c, a, b, n) schedule(static)
@@ -63,9 +77,14 @@ inline const StreamKernel STREAM_KERNELS[] = {
      [](const double a, const double b) { return a + STREAM_SCALAR * b; }},
 };
 
-// Returns how many elements of c differ from the expected value. The data of the
-// benchmark and of the test are small integers, which double holds exactly, so
-// the comparison with != is right.
+/// Checks the result of a kernel. The data of the benchmark and of the test are small integers,
+/// which double holds exactly, so the comparison with != is right.
+/// @param kernel the kernel that was run
+/// @param c output array of the kernel
+/// @param a first input array
+/// @param b second input array
+/// @param n number of elements of each array
+/// @return how many elements of c differ from the expected value
 inline int count_wrong(const StreamKernel &kernel, const double* c, const double* a,
                        const double* b, const int n) {
     int wrong = 0;

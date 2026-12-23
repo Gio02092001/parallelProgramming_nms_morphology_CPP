@@ -5,6 +5,8 @@
 #include "common/omp_setup.hpp"
 #include "stream_kernels.hpp"
 
+/// Checks the kernels: names, bytes per element and results.
+/// @return 0 if all checks passed, 1 otherwise
 int main() {
     // Names and bytes per element as in the STREAM reference page.
     const std::vector<std::string> names = {"copy", "scale", "add", "triad"};

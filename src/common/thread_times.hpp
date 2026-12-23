@@ -11,22 +11,25 @@
 // Each thread writes only its own slot, so there is no race and no false sharing.
 class ThreadTimes {
   public:
-    // threads is the number of threads that the parallel region really has.
+    /// Creates one time for each thread, equal to zero.
+    /// @param threads number of threads that the parallel region really has
     explicit ThreadTimes(const int threads) : slots(threads) {}
 
-    // Sets all the times to zero. Called before each run, outside the region.
+    /// Sets all the times to zero. Called before each run, outside the region.
     void reset() {
         for (Padded<double> &slot: slots) {
             slot.value = 0.0;
         }
     }
 
-    // Adds seconds to the time of the calling thread. The time must be taken
-    // before a barrier (omp for nowait): after it, the time also includes the
-    // wait for the slowest thread and all the threads look equal.
+    /// Adds a time to the one of the calling thread.
+    /// @param seconds working time in seconds. It must be taken before a barrier (omp for nowait):
+    ///        after it, the time also includes the wait for the slowest thread and all the threads
+    ///        look equal
     void add(const double seconds) { slots[omp_get_thread_num()].value += seconds; }
 
-    // Returns the time of the slowest thread. Called after the region.
+    /// Finds the slowest thread. Called after the region.
+    /// @return its time in seconds
     double max() const {
         double result = 0.0;
         for (const Padded<double> &slot: slots) {
@@ -35,7 +38,8 @@ class ThreadTimes {
         return result;
     }
 
-    // Returns the mean time of the threads. Called after the region.
+    /// Computes the mean over the threads. Called after the region.
+    /// @return the mean time in seconds
     double mean() const {
         double sum = 0.0;
         for (const Padded<double> &slot: slots) {

@@ -7,8 +7,11 @@
 #include <string>
 #include <system_error>
 
-// Returns the positive integer written in text. Throws std::invalid_argument if
-// text contains anything else or if the number does not fit in an int.
+/// Converts a text to a positive integer.
+/// @param text only digits, e.g. "16"
+/// @return the number, at least 1
+/// @throws std::invalid_argument if text contains anything else or if the number does not fit
+///         in an int
 inline int parse_positive(const std::string &text) {
     int value = 0;
     const char* end = text.data() + text.size();
@@ -22,10 +25,13 @@ inline int parse_positive(const std::string &text) {
 // The options of a program, written on the command line as --name value.
 class Options {
   public:
-    // Reads the arguments of main. defaults gives the name, without "--", and
-    // the default value of each option that the program accepts. Throws
-    // std::invalid_argument for an unknown or repeated option and for one
-    // without a value, so that a typo cannot silently change a measurement.
+    /// Reads the arguments of main.
+    /// An error stops the program, so that a typo cannot silently change a measurement.
+    /// @param argc number of arguments, as in main
+    /// @param argv the arguments, as in main: the first is the name of the program
+    /// @param defaults name, without "--", and default value of each option that the program
+    ///        accepts
+    /// @throws std::invalid_argument for an unknown or repeated option and for one without a value
     Options(const int argc, const char* const* argv,
             const std::map<std::string, std::string> &defaults)
         : values(defaults) {
@@ -46,11 +52,17 @@ class Options {
         }
     }
 
-    // Returns the value of an option. Throws std::out_of_range if the name is
-    // not among the defaults, which is a mistake in the program.
+    /// Looks up an option.
+    /// @param name name of the option, without "--"
+    /// @return its value as text: the one given on the command line, or the default
+    /// @throws std::out_of_range if name is not among the defaults, a mistake in the program
     std::string text(const std::string &name) const { return values.at(name); }
 
-    // Returns the value of an option that must be a positive integer.
+    /// Looks up an option that must be a positive integer.
+    /// @param name name of the option, without "--"
+    /// @return its value as a number
+    /// @throws std::invalid_argument if the value is not a positive integer
+    /// @throws std::out_of_range if name is not among the defaults, a mistake in the program
     int integer(const std::string &name) const { return parse_positive(text(name)); }
 
   private:

@@ -4,11 +4,16 @@
 #include "check.hpp"
 #include "common/stats.hpp"
 
-// Returns true if a and b differ only by rounding.
+/// Compares two numbers.
+/// @param a first number
+/// @param b second number
+/// @return true if they differ only by rounding
 bool is_close(const double a, const double b) {
     return std::abs(a - b) < 1e-12;
 }
 
+/// Checks the statistics on values with known results.
+/// @return 0 if all checks passed, 1 otherwise
 int main() {
     // Ranks computed with exact integer arithmetic. For n = 10 the coverage is
     // 1 - 2 * (1 + 10) / 1024 = 0.979 with r = 2 and 0.891 with r = 3.
