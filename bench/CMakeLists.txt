@@ -8,6 +8,12 @@ target_link_libraries(barrier PRIVATE pp_flags)
 # A short run: the program fails if a thread misses an iteration.
 pp_add_run(barrier_smoke barrier --loops 100 --max-threads 4 --reps 1)
 
+add_executable(false_sharing false_sharing.cpp)
+target_link_libraries(false_sharing PRIVATE pp_flags)
+# A short run: the program fails if the counters are not in the expected cache lines or if a
+# thread misses an increment.
+pp_add_run(false_sharing_smoke false_sharing --increments 1000 --max-threads 4 --reps 1)
+
 # Not a test: it prints which clock omp_get_wtime reads with this compiler.
 add_executable(clock_check clock_check.cpp)
 target_link_libraries(clock_check PRIVATE pp_flags)
