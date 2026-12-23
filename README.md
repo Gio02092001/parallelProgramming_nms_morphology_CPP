@@ -26,6 +26,7 @@ and runs the tests. A sanitizer build goes to its own folder
 | `PP_VECTORIZE` | `ON`, `OFF` | set by the mode: `vec` or `novec`; do not pass it |
 | `PP_VEC_REPORT` | `ON`, `OFF` | print the compiler vectorization report |
 | `PP_SANITIZER` | empty, `thread`, `address`, `undefined` | `thread` needs clang++ and libarcher |
+| `PP_CACHE_LINE_SIZE` | empty, bytes | empty reads it from the system; pass it only if CMake cannot find it |
 
 Example: `bash scripts/build.sh clang vec -DPP_SANITIZER=thread`.
 
@@ -35,6 +36,7 @@ Example: `bash scripts/build.sh clang vec -DPP_SANITIZER=thread`.
 bash scripts/run_sanitizers.sh     # ThreadSanitizer, AddressSanitizer, UndefinedBehaviorSanitizer
 bash scripts/vec_report.sh clang   # vectorized loops; fails if vec has none or novec has any
 bash scripts/sysinfo.sh            # machine, caches, compilers and OpenMP runtimes
+build-clang-vec/bench/clock_check  # which clock omp_get_wtime reads with this compiler
 ```
 
 Each sanitizer build also runs a small program with a deliberate bug. The build
@@ -70,7 +72,7 @@ Planned layout: a folder appears in the repository with its first file.
 | `src/nms` | Non-Maximum Suppression |
 | `src/morph` | mathematical morphology |
 | `tests` | tests of the common tools; correctness tests against the sequential versions |
-| `bench` | benchmark programs |
+| `bench` | benchmark programs, and the check of the OpenMP clock |
 | `scripts` | build, data, experiment and plot scripts |
 | `data` | generated input data; `data/raw` holds downloaded datasets and is not tracked |
 | `results` | measurements (CSV) and plots |
