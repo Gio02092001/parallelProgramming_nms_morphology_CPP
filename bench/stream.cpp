@@ -2,7 +2,6 @@
 // Usage: stream [--n N] [--reps R] [--max-threads P] [--csv FILE]
 // Without --csv the times are only printed.
 
-#include <chrono>
 #include <cstdio>
 #include <exception>
 #include <map>
@@ -10,14 +9,12 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
-#include <thread>
 #include <utility>
 #include <vector>
 
+#include "bench.hpp"
 #include "common/aligned.hpp"
-#include "common/build_info.hpp"
 #include "common/cli.hpp"
-#include "common/csv.hpp"
 #include "common/omp_setup.hpp"
 #include "common/stats.hpp"
 #include "common/timer.hpp"
@@ -25,21 +22,29 @@
 
 // Frees the memory of an Array.
 struct ArrayDeleter {
+    /// Frees the memory.
+    /// @param p pointer to the first element, returned by AlignedAllocator
     void operator()(double* p) const { AlignedAllocator<double>().deallocate(p, 0); }
 };
 
 // Array of doubles that starts on a cache line and is not initialized.
 using Array = std::unique_ptr<double[], ArrayDeleter>;
 
-// Returns memory for n doubles without writing in it, so that the first write is
-// the parallel one of fill.
+/// Allocates an array without writing in it, so that the first write is the parallel one of fill.
+/// @param n number of elements
+/// @return the array, not initialized
+/// @throws std::bad_alloc if there is not enough memory
 Array make_array(const int n) {
     return Array(AlignedAllocator<double>().allocate(n));
 }
 
-// Writes the three arrays for the first time, in parallel and with the static
-// schedule of the kernels (first touch). The four kernels give four different
-// values for every element, and none of them gives -1.
+/// Writes the three arrays for the first time, in parallel and with the static schedule of the
+/// kernels (first touch). The four kernels give four different values for every element, and none
+/// of them gives -1.
+/// @param a first input array of the kernels, overwritten
+/// @param b second input array of the kernels, overwritten
+/// @param c output array of the kernels, filled with -1
+/// @param n number of elements of each array
 void fill(double* a, double* b, double* c, const int n) {
 #pragma omp parallel for default(none) shared(a, b, c, n) schedule(static)
     for (int i = 0; i < n; i++) {
@@ -49,8 +54,10 @@ void fill(double* a, double* b, double* c, const int n) {
     }
 }
 
-// Prints median, confidence interval, CV and bandwidth of each configuration.
-// The key is the number of threads and the index of the kernel.
+/// Prints median, confidence interval, CV and bandwidth of each configuration.
+/// @param wall_times times in seconds; the key is the number of threads and the index of the
+///        kernel in STREAM_KERNELS
+/// @param n number of elements of each array
 void print_summary(const std::map<std::pair<int, int>, std::vector<double>> &wall_times,
                    const int n) {
     std::printf("%-6s %3s %10s %22s %6s %6s\n", "kernel", "P", "median ms", "95% CI ms", "CV %",
@@ -66,27 +73,19 @@ void print_summary(const std::map<std::pair<int, int>, std::vector<double>> &wal
     }
 }
 
-// Measures every kernel with every number of threads, writes the CSV file if one
-// is given and prints the summary. Throws for a wrong option, for a build that
-// cannot be recorded and for a wrong result.
+/// Measures every kernel with every number of threads, writes the CSV file if one is given and
+/// prints the summary.
+/// @param argc number of arguments, as in main
+/// @param argv the arguments, as in main
+/// @throws std::exception for a wrong option, for a build that cannot be recorded and for a wrong
+///         result
 void run(const int argc, char** argv) {
     const Options options(argc, argv,
                           {{"n", "40000000"}, {"reps", "10"}, {"max-threads", "8"}, {"csv", ""}});
     const int n = options.integer("n");
     const int repetitions = options.integer("reps");
     const int max_threads = options.integer("max-threads");
-    const std::string csv_path = options.text("csv");
-
-    // Only the two measurement builds can be recorded. The check comes before
-    // CsvWriter, which creates the file.
-    std::optional<CsvWriter> csv;
-    if (!csv_path.empty()) {
-        const std::string build = BUILD_NAME;
-        if (build != "vec" && build != "novec") {
-            throw std::runtime_error("the " + build + " build cannot be recorded");
-        }
-        csv.emplace(csv_path);
-    }
+    std::optional<CsvWriter> csv = open_csv(options.text("csv"));
 
     set_threads(max_threads);
     const Array a = make_array(n);
@@ -101,10 +100,7 @@ void run(const int argc, char** argv) {
     // Rounds outside and configurations inside, so that a slow change of the
     // machine affects all configurations alike. The first rounds are warm-up.
     for (int round = 0; round < WARMUP_RUNS + repetitions; round++) {
-        // libomp keeps a waiting thread busy for 200 ms (KMP_BLOCKTIME): let the
-        // threads of the last configuration sleep before measuring with one.
-        std::this_thread::sleep_for(std::chrono::milliseconds(300));
-        // The first run after the pause is much slower, so one run is not timed.
+        let_threads_sleep();
         set_threads(1);
         stream_triad_omp(c.get(), a.get(), b.get(), n);
         for (int threads = 1; threads <= max_threads; threads++) {
@@ -142,6 +138,10 @@ void run(const int argc, char** argv) {
     print_summary(wall_times, n);
 }
 
+/// Runs the benchmark and prints the error, if there is one.
+/// @param argc number of arguments
+/// @param argv name of the program and options, listed at the top of the file
+/// @return 0, or 1 after an error
 int main(int argc, char** argv) {
     try {
         run(argc, argv);
