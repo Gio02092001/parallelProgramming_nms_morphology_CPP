@@ -29,3 +29,7 @@ pp_add_test(test_stats)
 add_executable(test_omp_setup test_omp_setup.cpp)
 target_link_libraries(test_omp_setup PRIVATE pp_flags)
 pp_add_test(test_omp_setup)
+
+add_executable(test_csv test_csv.cpp)
+target_link_libraries(test_csv PRIVATE pp_flags)
+pp_add_test(test_csv)

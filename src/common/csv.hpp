@@ -1,0 +1,163 @@
+#pragma once
+
+#include <algorithm>
+#include <charconv>
+#include <cstdlib>
+#include <ctime>
+#include <fstream>
+#include <map>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#include "common/build_info.hpp"
+
+// Columns of the CSV files, which have one row per repetition. A value that does
+// not apply to a row is left empty.
+inline const std::vector<std::string> CSV_COLUMNS = {
+    "exp",            // experiment, e.g. X5
+    "variant",        // algorithm or kernel that was run
+    "problem",        // nms, morph or machine
+    "operation",      // erosion, dilation, opening or closing
+    "n_or_size",      // boxes, WIDTHxHEIGHT of images, or array elements
+    "classes",        // number of classes of the boxes
+    "batch",          // inputs processed in one measured run
+    "k",              // side of the structuring element
+    "shape",          // shape of the structuring element
+    "nt",             // IoU threshold of NMS, not the number of threads
+    "p_req",          // requested threads
+    "p_actual",       // threads that the region really had
+    "schedule_req",   // requested kind of schedule
+    "schedule_eff",   // kind used by the loop, empty without schedule(runtime)
+    "wait_policy",    // OMP_WAIT_POLICY, or default
+    "spin",           // KMP_BLOCKTIME or GOMP_SPINCOUNT, or default
+    "chunk",          // chunk of the runtime, 0 = equal parts (static)
+    "block",          // size of the block, grid cell or strip
+    "layout",         // aos or soa
+    "order",          // rows or columns
+    "build",          // vec or novec
+    "compiler",       // name and version
+    "dataset",        // name of the input data
+    "seed",           // seed of the synthetic data
+    "rep",            // number of the repetition, from 0
+    "wall_s",         // elapsed time in seconds
+    "cpu_s",          // CPU time in seconds, summed over the threads
+    "t_thread_max_s", // working time of the slowest thread
+    "t_thread_mean_s",// mean working time of the threads
+    "t_serial_s",     // time of the sequential parts of a parallel run
+    "kept",           // boxes kept by NMS
+    "diff",           // differences from the sequential result, exact variants
+    "extra",          // boxes kept here and not by the sequential NMS
+    "missing",        // boxes kept by the sequential NMS and not here
+    "jaccard",        // quality of the relaxed variants, with the next three
+    "precision",
+    "recall",
+    "ap",
+    "timestamp"};     // UTC time at which the row was written
+
+// The values of one row, by column name.
+using CsvRow = std::map<std::string, std::string>;
+
+// The variable that says how long a waiting thread keeps the CPU busy. clang++
+// uses the OpenMP library libomp, g++ uses libgomp.
+#ifdef __clang__
+inline constexpr const char* SPIN_VARIABLE = "KMP_BLOCKTIME";
+#else
+inline constexpr const char* SPIN_VARIABLE = "GOMP_SPINCOUNT";
+#endif
+
+// Returns the shortest text that reads back as exactly the same number.
+inline std::string to_text(const double value) {
+    char text[32];
+    const std::to_chars_result result = std::to_chars(text, text + sizeof(text), value);
+    return std::string(text, result.ptr);
+}
+
+// Returns the value of an environment variable, or "default" if it is not set.
+inline std::string environment_value(const char* name) {
+    const char* value = std::getenv(name);
+    if (value == nullptr) return "default";
+    return value;
+}
+
+// Returns the current time in UTC, e.g. 2026-12-23T14:03:05Z.
+inline std::string utc_timestamp() {
+    const std::time_t now = std::time(nullptr);
+    std::tm parts{};
+    gmtime_r(&now, &parts);
+    char text[32];
+    std::strftime(text, sizeof(text), "%Y-%m-%dT%H:%M:%SZ", &parts);
+    return text;
+}
+
+// Appends rows to a CSV file, so that new repetitions do not delete old ones.
+class CsvWriter {
+  public:
+    // Opens the file and writes the header if the file is new or empty. Throws
+    // std::runtime_error if it cannot be opened or if it has another header.
+    explicit CsvWriter(const std::string &path) {
+        const std::string header = join(CSV_COLUMNS);
+
+        std::ifstream old_file(path);
+        std::string first_line;
+        const bool has_header = static_cast<bool>(std::getline(old_file, first_line));
+        if (has_header && first_line != header) {
+            throw std::runtime_error("other columns in " + path);
+        }
+
+        file.open(path, std::ios::app);
+        if (!file) throw std::runtime_error("cannot open " + path);
+        if (!has_header) write_line(header);
+    }
+
+    // Writes one row. build, compiler, wait_policy, spin and timestamp are
+    // filled here. Throws std::invalid_argument if the row has one of these or
+    // an unknown column, or a value with a comma, a quote or a newline, and
+    // std::runtime_error if the file cannot be written.
+    void write(CsvRow row) {
+        const CsvRow automatic = {{"build", BUILD_NAME},
+                                  {"compiler", COMPILER_NAME},
+                                  {"wait_policy", environment_value("OMP_WAIT_POLICY")},
+                                  {"spin", environment_value(SPIN_VARIABLE)},
+                                  {"timestamp", utc_timestamp()}};
+        for (const auto &[column, value]: automatic) {
+            if (!row.emplace(column, value).second) {
+                throw std::invalid_argument("column '" + column + "' is filled by CsvWriter");
+            }
+        }
+        for (const auto &[column, value]: row) {
+            if (std::find(CSV_COLUMNS.begin(), CSV_COLUMNS.end(), column) == CSV_COLUMNS.end()) {
+                throw std::invalid_argument("unknown column '" + column + "'");
+            }
+            if (value.find_first_of(",\"\r\n") != std::string::npos) {
+                throw std::invalid_argument("comma, quote or newline in '" + column + "'");
+            }
+        }
+
+        // row[column] is empty for the columns that the caller did not set.
+        std::vector<std::string> cells;
+        for (const std::string &column: CSV_COLUMNS) {
+            cells.push_back(row[column]);
+        }
+        write_line(join(cells));
+    }
+
+  private:
+    // Returns the cells separated by commas.
+    static std::string join(const std::vector<std::string> &cells) {
+        std::string line = cells[0];
+        for (std::size_t i = 1; i < cells.size(); i++) {
+            line += "," + cells[i];
+        }
+        return line;
+    }
+
+    // Writes a line and flushes it, so a crash does not lose the previous ones.
+    void write_line(const std::string &line) {
+        file << line << '\n'
+             << std::flush;
+        if (!file) throw std::runtime_error("cannot write the CSV file");
+    }
+
+    std::ofstream file;
+};
