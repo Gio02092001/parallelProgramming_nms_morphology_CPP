@@ -8,7 +8,7 @@ Work in progress: this file grows with the code.
 
 ## Build
 
-Requirements: Linux (tested on WSL2 Ubuntu 24.04), CMake 3.20 or newer,
+Requirements: Linux on x86-64 (tested on WSL2 Ubuntu 24.04), CMake 3.20 or newer,
 clang++ with libomp (used for measurements) or g++ with libgomp.
 
 ```bash
@@ -58,6 +58,7 @@ The headers of `src/common` are the tools for the measurements.
 | `omp_setup.hpp` | number of threads and schedule, read back from OpenMP |
 | `cli.hpp` | `--name value` command line options |
 | `csv.hpp` | one CSV row for each repetition |
+| `build_info.hpp.in` | build and compiler names, filled in by CMake for the CSV files |
 
 ## Layout
 
@@ -65,10 +66,10 @@ Planned layout: a folder appears in the repository with its first file.
 
 | Folder | Content |
 |---|---|
-| `src/common` | timing, statistics, CSV output, OpenMP setup, aligned memory |
+| `src/common` | timing, statistics, CSV, options, OpenMP setup, SIMD macros, aligned memory |
 | `src/nms` | Non-Maximum Suppression |
 | `src/morph` | mathematical morphology |
-| `tests` | correctness tests against the sequential versions |
+| `tests` | tests of the common tools; correctness tests against the sequential versions |
 | `bench` | benchmark programs |
 | `scripts` | build, data, experiment and plot scripts |
 | `data` | generated input data; `data/raw` holds downloaded datasets and is not tracked |
