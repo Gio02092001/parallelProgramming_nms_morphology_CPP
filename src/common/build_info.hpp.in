@@ -3,7 +3,9 @@
 // CMake generates build_info.hpp from build_info.hpp.in. Do not edit the output.
 
 // Build of this executable, for the "build" column of the CSV files: vec or
-// novec, followed by the sanitizer if there is one (e.g. vec-thread).
+// novec, followed by the build type if it is not Release and by the sanitizer
+// if there is one (e.g. vec-debug, vec-thread). Only vec and novec, without
+// suffixes, are valid for measurements.
 inline constexpr const char* BUILD_NAME = "@PP_BUILD_NAME@";
 
 // Compiler name and version, for the "compiler" column of the CSV files.

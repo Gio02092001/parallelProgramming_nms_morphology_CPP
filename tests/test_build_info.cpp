@@ -15,6 +15,14 @@ int main() {
 #endif
     // The name of a sanitizer build continues after the mode, e.g. vec-thread.
     CHECK(build == mode || build.rfind(mode + "-", 0) == 0);
+    // A Debug build must not look like a measurement build. Of the build types,
+    // only Debug does not define NDEBUG.
+    const bool marked_debug = build.find("-debug") != std::string::npos;
+#ifdef NDEBUG
+    CHECK(!marked_debug);
+#else
+    CHECK(marked_debug);
+#endif
 
     // clang++ also defines __GNUC__, so __clang__ is tested first.
 #ifdef __clang__
