@@ -1,7 +1,6 @@
 # Derived from the instructor's example code (4 spaces, same-line braces, pointers
-# left, references right, #pragma omp in column 0). Tested on a copy of 56 files:
-# 253 of 3729 lines change, mostly the instructor's own inconsistencies.
-# ColumnLimit 0: the 100-column limit is a writing rule (code-style.md), not enforced.
+# left, references right, #pragma omp in column 0).
+# ColumnLimit 0: the 100-column limit is a writing rule, not enforced.
 BasedOnStyle: LLVM
 IndentWidth: 4
 ColumnLimit: 0
