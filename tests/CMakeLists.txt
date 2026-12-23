@@ -9,3 +9,7 @@ pp_add_test(test_simd)
 add_executable(test_build_info test_build_info.cpp)
 target_link_libraries(test_build_info PRIVATE pp_flags)
 pp_add_test(test_build_info)
+
+add_executable(test_aligned test_aligned.cpp)
+target_link_libraries(test_aligned PRIVATE pp_flags)
+pp_add_test(test_aligned)
