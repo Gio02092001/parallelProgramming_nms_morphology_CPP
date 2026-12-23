@@ -39,6 +39,12 @@ add_executable(test_cli test_cli.cpp)
 target_link_libraries(test_cli PRIVATE pp_flags)
 pp_add_test(test_cli)
 
+# The STREAM kernels are in bench/, next to the program that measures them.
+add_executable(test_stream test_stream.cpp)
+target_include_directories(test_stream PRIVATE ${PROJECT_SOURCE_DIR}/bench)
+target_link_libraries(test_stream PRIVATE pp_flags)
+pp_add_test(test_stream)
+
 # Positive control of a sanitizer build: the program makes one deliberate bug. A run of the
 # other tests without reports means something only if this bug is reported.
 if(PP_SANITIZER)

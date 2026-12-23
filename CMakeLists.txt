@@ -109,6 +109,7 @@ function(pp_add_test target)
 endfunction()
 
 add_subdirectory(tests)
+add_subdirectory(bench)
 
 message(STATUS "pp: compiler ${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}, "
                "build ${CMAKE_BUILD_TYPE}, vectorize ${PP_VECTORIZE}, "
