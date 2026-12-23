@@ -16,6 +16,7 @@ option(PP_VECTORIZE "Compiler auto-vectorization and omp simd pragmas (vec build
 option(PP_VEC_REPORT "Print the compiler vectorization report" OFF)
 set(PP_SANITIZER "" CACHE STRING "Sanitizer: empty, thread, address or undefined")
 set_property(CACHE PP_SANITIZER PROPERTY STRINGS "" thread address undefined)
+set(PP_CACHE_LINE_SIZE "" CACHE STRING "Cache line size in bytes: empty reads it from the system")
 
 find_package(OpenMP REQUIRED)
 
@@ -33,6 +34,23 @@ target_compile_options(pp_flags INTERFACE
 # No -ffast-math: it can change the order of floating-point operations.
 
 target_compile_options(pp_flags INTERFACE -march=native)
+
+# The size of a cache line depends on the machine, and alignas needs it at compile time.
+set(pp_line_size "${PP_CACHE_LINE_SIZE}")
+if(pp_line_size STREQUAL "")
+    if(APPLE)
+        set(pp_line_command sysctl -n hw.cachelinesize)
+    else()
+        set(pp_line_command getconf LEVEL1_DCACHE_LINESIZE)
+    endif()
+    execute_process(COMMAND ${pp_line_command} OUTPUT_VARIABLE pp_line_size
+                    OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+endif()
+# Some systems answer 0 or nothing.
+if(NOT pp_line_size MATCHES "^[1-9][0-9]*$")
+    message(FATAL_ERROR "Cache line size not found: pass it with -DPP_CACHE_LINE_SIZE=<bytes>")
+endif()
+target_compile_definitions(pp_flags INTERFACE PP_CACHE_LINE_SIZE=${pp_line_size})
 
 if(PP_VECTORIZE)
     target_compile_definitions(pp_flags INTERFACE PP_VECTORIZE=1)
@@ -94,8 +112,11 @@ target_include_directories(pp_flags INTERFACE ${CMAKE_CURRENT_BINARY_DIR}/genera
 
 enable_testing()
 
-# Adds a test that runs the program of a target with the given arguments, with the
-# settings needed by the sanitizer.
+# Adds a test that runs a program, with the settings needed by the sanitizer.
+# Arguments:
+#   name    name of the test in ctest
+#   target  target of the program
+#   ARGN    arguments of the program, if any
 function(pp_add_run name target)
     add_test(NAME ${name} COMMAND ${PP_TEST_LAUNCHER} $<TARGET_FILE:${target}> ${ARGN})
     if(PP_TEST_ENV)
@@ -103,7 +124,9 @@ function(pp_add_run name target)
     endif()
 endfunction()
 
-# Adds a test program to ctest, under the name of its target.
+# Adds a test program to ctest, under the name of its target and without arguments.
+# Arguments:
+#   target  target of the program
 function(pp_add_test target)
     pp_add_run(${target} ${target})
 endfunction()
@@ -113,4 +136,5 @@ add_subdirectory(bench)
 
 message(STATUS "pp: compiler ${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}, "
                "build ${CMAKE_BUILD_TYPE}, vectorize ${PP_VECTORIZE}, "
-               "sanitizer '${PP_SANITIZER}', OpenMP ${OpenMP_CXX_VERSION}")
+               "sanitizer '${PP_SANITIZER}', OpenMP ${OpenMP_CXX_VERSION}, "
+               "cache line ${pp_line_size} bytes")

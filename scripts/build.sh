@@ -33,6 +33,6 @@ dir="$root/build-$compiler-$mode${sanitizer:+-$sanitizer}"
 # Set all options at each call, because CMake remembers the old values.
 cmake -S "$root" -B "$dir" -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_CXX_COMPILER="$cxx" -DPP_VECTORIZE="$vectorize" \
-    -DPP_VEC_REPORT=OFF -DPP_SANITIZER= "$@"
+    -DPP_VEC_REPORT=OFF -DPP_SANITIZER= -DPP_CACHE_LINE_SIZE= "$@"
 cmake --build "$dir" -j "$(nproc)"
 ctest --test-dir "$dir" --output-on-failure --no-tests=error
