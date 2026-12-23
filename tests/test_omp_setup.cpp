@@ -1,0 +1,91 @@
+#include <omp.h>
+
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#include "check.hpp"
+#include "common/omp_setup.hpp"
+
+// Returns true if parse_schedule rejects the text.
+bool is_rejected(const std::string &text) {
+    try {
+        parse_schedule(text);
+    } catch (const std::invalid_argument &) {
+        return true;
+    }
+    return false;
+}
+
+// Returns the thread that executes each of n iterations of a runtime loop.
+std::vector<int> iteration_owners(const int n) {
+    std::vector<int> owners(n);
+#pragma omp parallel for default(none) shared(owners, n) schedule(runtime)
+    for (int i = 0; i < n; i++) {
+        owners[i] = omp_get_thread_num();
+    }
+    return owners;
+}
+
+int main() {
+    // The schedule read from the runtime is the one that was set.
+    const std::vector<std::string> kinds = {"static", "dynamic", "guided"};
+    for (const std::string &kind: kinds) {
+        set_schedule(parse_schedule(kind + ",16"));
+        CHECK(get_schedule().kind == kind);
+        CHECK(get_schedule().chunk == 16);
+    }
+
+    // Without a chunk, the runtime uses equal parts for static and 1 for the others.
+    CHECK(parse_schedule("dynamic").chunk == 0);
+    set_schedule(parse_schedule("static"));
+    CHECK(get_schedule().kind == "static");
+    CHECK(get_schedule().chunk == 0);
+    set_schedule(parse_schedule("dynamic"));
+    CHECK(get_schedule().kind == "dynamic");
+    CHECK(get_schedule().chunk == 1);
+
+    // A schedule set by someone else is not reported as one of ours.
+    omp_set_schedule(omp_sched_auto, 0);
+    CHECK(get_schedule().kind == "other");
+
+    const std::vector<std::string> wrong = {"", "fast", "Static", "auto", "dynamic,", "dynamic,0",
+                                            "dynamic,-4", "dynamic,4x", "dynamic, 4", "dynamic 4",
+                                            "dynamic,4,4", "dynamic,9999999999"};
+    for (const std::string &text: wrong) {
+        CHECK(is_rejected(text));
+    }
+
+    // The returned number is counted, not the requested one: with 0 active
+    // levels every parallel region has one thread.
+    const int levels = omp_get_max_active_levels();
+    omp_set_max_active_levels(0);
+    CHECK(set_threads(4) == 1);
+    omp_set_max_active_levels(levels);
+
+    // The regions have the requested threads, also more than the processors
+    // and also if the runtime was allowed to choose fewer.
+    omp_set_dynamic(1);
+    CHECK(set_threads(32) == 32);
+    CHECK(set_threads(1) == 1);
+    CHECK(set_threads(4) == 4);
+    bool zero_rejected = false;
+    try {
+        set_threads(0);
+    } catch (const std::invalid_argument &) {
+        zero_rejected = true;
+    }
+    CHECK(zero_rejected);
+
+    // The loops follow the schedule: with static,3 and 4 threads, iterations
+    // 0-2 go to thread 0, 3-5 to thread 1 and so on, in turn.
+    set_schedule(parse_schedule("static,3"));
+    const std::vector<int> owners = iteration_owners(24);
+    int wrong_owners = 0;
+    for (int i = 0; i < 24; i++) {
+        if (owners[i] != (i / 3) % 4) wrong_owners++;
+    }
+    CHECK(wrong_owners == 0);
+
+    return check_status();
+}
