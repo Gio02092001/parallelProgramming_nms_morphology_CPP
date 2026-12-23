@@ -3,9 +3,11 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <cmath>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
+#include <ctime>
 #include <fstream>
 #include <stdexcept>
 #include <string>
@@ -44,6 +46,13 @@ std::string cell(const std::vector<std::string> &lines, const int line, const st
     const std::vector<std::string> cells = split(lines.at(line));
     const auto position = std::find(names.begin(), names.end(), column) - names.begin();
     return cells.at(position);
+}
+
+// Returns the seconds since 1970 of a timestamp written in UTC.
+std::time_t read_utc(const std::string &text) {
+    std::tm parts{};
+    strptime(text.c_str(), "%Y-%m-%dT%H:%M:%SZ", &parts);
+    return timegm(&parts);
 }
 
 // Returns true if the writer refuses the row.
@@ -92,7 +101,13 @@ int main() {
     // One row with a different value in every column that the caller fills. It
     // is read while the writer is still open, so the writer must have flushed it.
     setenv("OMP_WAIT_POLICY", "passive", 1);
-    setenv(SPIN_VARIABLE, "17", 1);
+    // libomp, used by clang++, reads KMP_BLOCKTIME; libgomp reads GOMP_SPINCOUNT.
+    setenv("KMP_BLOCKTIME", "17", 1);
+    setenv("GOMP_SPINCOUNT", "18", 1);
+    const std::string spin = std::string(COMPILER_NAME).rfind("Clang", 0) == 0 ? "17" : "18";
+    // A local time 5 hours ahead shows if the timestamp is not in UTC.
+    setenv("TZ", "EAST-5", 1);
+    tzset();
     CsvRow full;
     for (const std::string &column: CSV_COLUMNS) {
         if (std::find(automatic.begin(), automatic.end(), column) == automatic.end()) {
@@ -113,16 +128,18 @@ int main() {
         CHECK(cell(lines, 1, "build") == BUILD_NAME);
         CHECK(cell(lines, 1, "compiler") == COMPILER_NAME);
         CHECK(cell(lines, 1, "wait_policy") == "passive");
-        CHECK(cell(lines, 1, "spin") == "17");
+        CHECK(cell(lines, 1, "spin") == spin);
         const std::string timestamp = cell(lines, 1, "timestamp");
         CHECK(timestamp.size() == 20 && timestamp.substr(0, 2) == "20");
         CHECK(timestamp.size() == 20 && timestamp[10] == 'T' && timestamp[19] == 'Z');
+        CHECK(std::abs(std::difftime(std::time(nullptr), read_utc(timestamp))) < 60);
     }
 
     // A second writer adds rows and no second header. The columns that are not
-    // set stay empty, and unset variables are written as "default".
-    unsetenv("OMP_WAIT_POLICY");
-    unsetenv(SPIN_VARIABLE);
+    // set stay empty, and empty or unset variables are written as "default".
+    setenv("OMP_WAIT_POLICY", "", 1);
+    unsetenv("KMP_BLOCKTIME");
+    unsetenv("GOMP_SPINCOUNT");
     {
         CsvWriter writer(path);
         writer.write({{"exp", "X1"}, {"wall_s", to_text(0.25)}});
@@ -154,6 +171,17 @@ int main() {
     }
     CHECK(cannot_open(other));
     CHECK(read_lines(other).size() == 1);
+
+    // A file that ends in the middle of a line, e.g. after a full disk, is
+    // refused: the next row would be glued to that line.
+    const std::vector<std::string> unfinished = {header, header + "\nX1,greedy"};
+    for (const std::string &text: unfinished) {
+        {
+            std::ofstream old_file(other);
+            old_file << text;
+        }
+        CHECK(cannot_open(other));
+    }
 
     // An empty file gets the header.
     {

@@ -73,10 +73,11 @@ inline std::string to_text(const double value) {
     return std::string(text, result.ptr);
 }
 
-// Returns the value of an environment variable, or "default" if it is not set.
+// Returns the value of an environment variable, or "default" if it is not set
+// or empty: both OpenMP runtimes ignore an empty value.
 inline std::string environment_value(const char* name) {
     const char* value = std::getenv(name);
-    if (value == nullptr) return "default";
+    if (value == nullptr || value[0] == '\0') return "default";
     return value;
 }
 
@@ -94,7 +95,8 @@ inline std::string utc_timestamp() {
 class CsvWriter {
   public:
     // Opens the file and writes the header if the file is new or empty. Throws
-    // std::runtime_error if it cannot be opened or if it has another header.
+    // std::runtime_error if it cannot be opened, if it has another header or if
+    // its last line has no newline.
     explicit CsvWriter(const std::string &path) {
         const std::string header = join(CSV_COLUMNS);
 
@@ -103,6 +105,10 @@ class CsvWriter {
         const bool has_header = static_cast<bool>(std::getline(old_file, first_line));
         if (has_header && first_line != header) {
             throw std::runtime_error("other columns in " + path);
+        }
+        // A row appended after an unfinished line would be glued to it.
+        if (has_header && old_file.seekg(-1, std::ios::end).get() != '\n') {
+            throw std::runtime_error("unfinished last line in " + path);
         }
 
         file.open(path, std::ios::app);
