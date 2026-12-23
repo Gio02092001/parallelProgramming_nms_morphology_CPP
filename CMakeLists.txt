@@ -94,12 +94,18 @@ target_include_directories(pp_flags INTERFACE ${CMAKE_CURRENT_BINARY_DIR}/genera
 
 enable_testing()
 
-# Adds an executable to ctest, with the settings needed by the sanitizer.
-function(pp_add_test target)
-    add_test(NAME ${target} COMMAND ${PP_TEST_LAUNCHER} $<TARGET_FILE:${target}>)
+# Adds a test that runs the program of a target with the given arguments, with the
+# settings needed by the sanitizer.
+function(pp_add_run name target)
+    add_test(NAME ${name} COMMAND ${PP_TEST_LAUNCHER} $<TARGET_FILE:${target}> ${ARGN})
     if(PP_TEST_ENV)
-        set_tests_properties(${target} PROPERTIES ENVIRONMENT "${PP_TEST_ENV}")
+        set_tests_properties(${name} PROPERTIES ENVIRONMENT "${PP_TEST_ENV}")
     endif()
+endfunction()
+
+# Adds a test program to ctest, under the name of its target.
+function(pp_add_test target)
+    pp_add_run(${target} ${target})
 endfunction()
 
 add_subdirectory(tests)

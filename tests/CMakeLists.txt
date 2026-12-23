@@ -37,3 +37,22 @@ pp_add_test(test_csv)
 add_executable(test_cli test_cli.cpp)
 target_link_libraries(test_cli PRIVATE pp_flags)
 pp_add_test(test_cli)
+
+# Positive control of a sanitizer build: the program makes one deliberate bug. A run of the
+# other tests without reports means something only if this bug is reported.
+if(PP_SANITIZER)
+    add_executable(sanitizer_control sanitizer_control.cpp)
+    target_link_libraries(sanitizer_control PRIVATE pp_flags)
+    if(PP_SANITIZER STREQUAL "thread")
+        set(report "ThreadSanitizer: data race")
+    elseif(PP_SANITIZER STREQUAL "address")
+        set(report "AddressSanitizer: heap-buffer-overflow")
+    else()
+        set(report "runtime error: signed integer overflow")
+    endif()
+    # Two tests, because ctest ignores the exit status when it looks for a message.
+    pp_add_run(sanitizer_report sanitizer_control ${PP_SANITIZER})
+    set_tests_properties(sanitizer_report PROPERTIES PASS_REGULAR_EXPRESSION "${report}")
+    pp_add_run(sanitizer_exit_status sanitizer_control ${PP_SANITIZER})
+    set_tests_properties(sanitizer_exit_status PROPERTIES WILL_FAIL TRUE)
+endif()
