@@ -27,7 +27,7 @@ inline const std::vector<std::string> CSV_COLUMNS = {
     "nt",             // IoU threshold of NMS, not the number of threads
     "p_req",          // requested threads
     "p_actual",       // threads that the region really had
-    "schedule_req",   // requested kind of schedule
+    "schedule_req",   // requested kind of schedule, empty without schedule(runtime)
     "schedule_eff",   // kind used by the loop, empty without schedule(runtime)
     "wait_policy",    // OMP_WAIT_POLICY, or default
     "spin",           // KMP_BLOCKTIME or GOMP_SPINCOUNT, or default
@@ -43,7 +43,7 @@ inline const std::vector<std::string> CSV_COLUMNS = {
     "wall_s",         // elapsed time in seconds
     "cpu_s",          // CPU time in seconds, summed over the threads
     "t_thread_max_s", // working time of the slowest thread
-    "t_thread_mean_s",// mean working time of the threads
+    "t_thread_mean_s", // mean working time of the threads
     "t_serial_s",     // time of the sequential parts of a parallel run
     "kept",           // boxes kept by NMS
     "diff",           // differences from the sequential result, exact variants
@@ -152,7 +152,7 @@ class CsvWriter {
     // Returns the cells separated by commas.
     static std::string join(const std::vector<std::string> &cells) {
         std::string line = cells[0];
-        for (std::size_t i = 1; i < cells.size(); i++) {
+        for (int i = 1; i < static_cast<int>(cells.size()); i++) {
             line += "," + cells[i];
         }
         return line;
