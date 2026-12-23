@@ -3,8 +3,9 @@
 #include "check.hpp"
 #include "common/simd.hpp"
 
-// Returns the sum of the n elements of a. Without the pragma the compiler does
-// not vectorize this loop, because it would change the order of the float sums.
+// Returns the sum of the n elements of a. Without the pragma the compiler adds
+// one element at a time, to keep the order of the float sums. In the vec build
+// g++ still reports such a loop as vectorized, clang++ does not.
 float sum_simd(const float* a, const int n) {
     float sum = 0.0f;
     PP_SIMD(reduction(+ : sum))
