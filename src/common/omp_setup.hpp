@@ -28,11 +28,16 @@ inline Schedule parse_schedule(const std::string &text) {
 
 // Sets the schedule of the next loops. Only the loops with schedule(runtime)
 // follow it. It must always be called before a measurement, because the default
-// is static with libomp and dynamic with libgomp.
+// is static with libomp and dynamic with libgomp. Throws std::invalid_argument
+// if the kind is not static, dynamic or guided.
 inline void set_schedule(const Schedule &schedule) {
     omp_sched_t kind = omp_sched_static;
     if (schedule.kind == "dynamic") kind = omp_sched_dynamic;
     if (schedule.kind == "guided") kind = omp_sched_guided;
+    // An unknown text would silently run as static.
+    if (kind == omp_sched_static && schedule.kind != "static") {
+        throw std::invalid_argument("unknown schedule '" + schedule.kind + "'");
+    }
     omp_set_schedule(kind, schedule.chunk);
 }
 

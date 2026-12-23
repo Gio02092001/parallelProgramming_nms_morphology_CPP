@@ -55,6 +55,15 @@ int main() {
     omp_set_schedule(omp_sched_auto, 0);
     CHECK(get_schedule().kind == "other");
 
+    // A Schedule written by hand with a wrong kind is not run as static.
+    bool unknown_rejected = false;
+    try {
+        set_schedule({"Dynamic", 4});
+    } catch (const std::invalid_argument &) {
+        unknown_rejected = true;
+    }
+    CHECK(unknown_rejected);
+
     const std::vector<std::string> wrong = {"", "fast", "Static", "auto", "dynamic,", "dynamic,0",
                                             "dynamic,-4", "dynamic,4x", "dynamic, 4", "dynamic 4",
                                             "dynamic,4,4", "dynamic,9999999999"};
