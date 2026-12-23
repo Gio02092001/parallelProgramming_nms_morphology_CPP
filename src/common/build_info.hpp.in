@@ -1,0 +1,10 @@
+#pragma once
+
+// CMake generates build_info.hpp from build_info.hpp.in. Do not edit the output.
+
+// Build of this executable, for the "build" column of the CSV files: vec or
+// novec, followed by the sanitizer if there is one (e.g. vec-thread).
+inline constexpr const char* BUILD_NAME = "@PP_BUILD_NAME@";
+
+// Compiler name and version, for the "compiler" column of the CSV files.
+inline constexpr const char* COMPILER_NAME = "@CMAKE_CXX_COMPILER_ID@ @CMAKE_CXX_COMPILER_VERSION@";

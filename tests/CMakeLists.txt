@@ -5,3 +5,7 @@ pp_add_test(test_check)
 add_executable(test_simd test_simd.cpp)
 target_link_libraries(test_simd PRIVATE pp_flags)
 pp_add_test(test_simd)
+
+add_executable(test_build_info test_build_info.cpp)
+target_link_libraries(test_build_info PRIVATE pp_flags)
+pp_add_test(test_build_info)

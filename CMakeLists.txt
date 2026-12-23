@@ -75,6 +75,18 @@ elseif(NOT PP_SANITIZER STREQUAL "")
     message(FATAL_ERROR "Unknown PP_SANITIZER '${PP_SANITIZER}'")
 endif()
 
+# Write the build name and the compiler in a header, for the CSV files.
+if(PP_VECTORIZE)
+    set(PP_BUILD_NAME vec)
+else()
+    set(PP_BUILD_NAME novec)
+endif()
+if(PP_SANITIZER)
+    string(APPEND PP_BUILD_NAME "-${PP_SANITIZER}")
+endif()
+configure_file(src/common/build_info.hpp.in generated/common/build_info.hpp @ONLY)
+target_include_directories(pp_flags INTERFACE ${CMAKE_CURRENT_BINARY_DIR}/generated)
+
 enable_testing()
 
 # Adds an executable to ctest, with the settings needed by the sanitizer.
