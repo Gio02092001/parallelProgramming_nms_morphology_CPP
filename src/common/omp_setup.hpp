@@ -5,6 +5,8 @@
 #include <stdexcept>
 #include <string>
 
+#include "common/cli.hpp"
+
 // How the iterations of an omp for are divided among the threads.
 struct Schedule {
     std::string kind; // static, dynamic or guided
@@ -13,7 +15,7 @@ struct Schedule {
 
 // Converts text such as "dynamic" or "dynamic,16" to a Schedule. Throws
 // std::invalid_argument if the kind is unknown or the chunk is not a positive
-// number of at most 9 digits.
+// integer.
 inline Schedule parse_schedule(const std::string &text) {
     const std::size_t comma = text.find(',');
     const std::string kind = text.substr(0, comma);
@@ -21,14 +23,7 @@ inline Schedule parse_schedule(const std::string &text) {
         throw std::invalid_argument("unknown schedule '" + text + "'");
     }
     if (comma == std::string::npos) return {kind, 0};
-
-    const std::string digits = text.substr(comma + 1);
-    const bool is_number = !digits.empty() && digits.size() <= 9 &&
-                           digits.find_first_not_of("0123456789") == std::string::npos;
-    if (!is_number || std::stoi(digits) == 0) {
-        throw std::invalid_argument("wrong chunk in schedule '" + text + "'");
-    }
-    return {kind, std::stoi(digits)};
+    return {kind, parse_positive(text.substr(comma + 1))};
 }
 
 // Sets the schedule of the next loops. Only the loops with schedule(runtime)
