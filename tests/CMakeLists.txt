@@ -17,3 +17,7 @@ pp_add_test(test_aligned)
 add_executable(test_timer test_timer.cpp)
 target_link_libraries(test_timer PRIVATE pp_flags)
 pp_add_test(test_timer)
+
+add_executable(test_stats test_stats.cpp)
+target_link_libraries(test_stats PRIVATE pp_flags)
+pp_add_test(test_stats)
