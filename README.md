@@ -29,6 +29,36 @@ and runs the tests. A sanitizer build goes to its own folder
 
 Example: `bash scripts/build.sh clang vec -DPP_SANITIZER=thread`.
 
+## Checks
+
+```bash
+bash scripts/run_sanitizers.sh     # ThreadSanitizer, AddressSanitizer, UndefinedBehaviorSanitizer
+bash scripts/vec_report.sh clang   # vectorized loops; fails if vec has none or novec has any
+bash scripts/sysinfo.sh            # machine, caches, compilers and OpenMP runtimes
+```
+
+Each sanitizer build also runs a small program with a deliberate bug. The build
+passes only if the sanitizer reports it, so a run without other reports means that
+the sanitizer found nothing in the code run by the tests, not that it was off.
+
+`run_sanitizers.sh` and `sysinfo.sh` need both clang++ and g++; ThreadSanitizer
+also needs libarcher.
+
+## Common tools
+
+The headers of `src/common` are the tools for the measurements.
+
+| Header | What it gives |
+|---|---|
+| `simd.hpp` | `PP_SIMD` and `PP_FOR_SIMD`, SIMD pragmas whose `simd` part is off in the `novec` build |
+| `aligned.hpp` | vectors aligned to the cache line, padded values against false sharing |
+| `timer.hpp` | wall and CPU time, warm-up runs and repetitions |
+| `thread_times.hpp` | working time of each thread, for the load imbalance |
+| `stats.hpp` | median with confidence interval, mean, standard deviation, min, max, CV |
+| `omp_setup.hpp` | number of threads and schedule, read back from OpenMP |
+| `cli.hpp` | `--name value` command line options |
+| `csv.hpp` | one CSV row for each repetition |
+
 ## Layout
 
 Planned layout: a folder appears in the repository with its first file.
