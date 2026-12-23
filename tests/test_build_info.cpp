@@ -3,8 +3,9 @@
 #include "check.hpp"
 #include "common/build_info.hpp"
 
-// Compares the names written by CMake with the macros set by the compiler.
-int main() {
+// Compares the names written by CMake with the macros set by the compiler and
+// with the sanitizer of the build, which is the argument if there is one.
+int main(int argc, char* argv[]) {
     const std::string build = BUILD_NAME;
     const std::string compiler = COMPILER_NAME;
 
@@ -15,6 +16,12 @@ int main() {
 #endif
     // The name of a sanitizer build continues after the mode, e.g. vec-thread.
     CHECK(build == mode || build.rfind(mode + "-", 0) == 0);
+    // It ends with the sanitizer, so it does not look like a measurement build.
+    if (argc > 1) {
+        const std::string suffix = std::string("-") + argv[1];
+        CHECK(build.size() > suffix.size() &&
+              build.substr(build.size() - suffix.size()) == suffix);
+    }
     // A Debug build must not look like a measurement build. Of the build types,
     // only Debug does not define NDEBUG.
     const bool marked_debug = build.find("-debug") != std::string::npos;

@@ -8,7 +8,8 @@ pp_add_test(test_simd)
 
 add_executable(test_build_info test_build_info.cpp)
 target_link_libraries(test_build_info PRIVATE pp_flags)
-pp_add_test(test_build_info)
+# The argument is the sanitizer of the build, if any: the build name must end with it.
+pp_add_run(test_build_info test_build_info ${PP_SANITIZER})
 
 add_executable(test_thread_times test_thread_times.cpp)
 target_link_libraries(test_thread_times PRIVATE pp_flags)
