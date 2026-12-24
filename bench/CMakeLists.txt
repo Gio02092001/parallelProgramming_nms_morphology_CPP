@@ -15,6 +15,11 @@ target_link_libraries(false_sharing PRIVATE pp_flags)
 # lines if the array does not start at the beginning of a line.
 pp_add_run(false_sharing_smoke false_sharing --increments 1000 --max-threads 16 --reps 1)
 
+add_executable(make_scenes make_scenes.cpp)
+target_link_libraries(make_scenes PRIVATE pp_flags)
+# A small run: the program fails if it cannot write the files.
+pp_add_run(make_scenes_smoke make_scenes --boxes 100 --images 2 --out smoke_scene)
+
 # Not a test: it prints which clock omp_get_wtime reads with this compiler.
 add_executable(clock_check clock_check.cpp)
 target_link_libraries(clock_check PRIVATE pp_flags)

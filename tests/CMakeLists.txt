@@ -73,6 +73,10 @@ add_executable(test_scene test_scene.cpp)
 target_link_libraries(test_scene PRIVATE pp_flags)
 pp_add_test(test_scene)
 
+add_executable(test_box_file test_box_file.cpp)
+target_link_libraries(test_box_file PRIVATE pp_flags)
+pp_add_test(test_box_file)
+
 # Positive control of a sanitizer build: the program makes one deliberate bug. A run of the
 # other tests without reports means something only if this bug is reported.
 if(PP_SANITIZER)
