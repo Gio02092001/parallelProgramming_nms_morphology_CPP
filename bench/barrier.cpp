@@ -65,7 +65,8 @@ const Variant VARIANTS[] = {{"region", repeat_region}, {"loop", repeat_loop}};
 /// @param threads number of threads, already set with set_threads
 /// @param loops number of loops
 /// @return wall and CPU time of all the loops together
-/// @throws std::runtime_error if some thread did not execute all its iterations
+/// @throws std::runtime_error if some iteration was not executed in every loop. Which thread
+///         executed it is not checked
 RunTime run_checked(const Variant &variant, const int threads, const int loops) {
     Counters counters(threads);
     const RunTime time = time_run([&] { variant.run(counters, threads, loops); });
@@ -81,8 +82,8 @@ RunTime run_checked(const Variant &variant, const int threads, const int loops) 
 /// prints the time of one loop.
 /// @param argc number of arguments, as in main
 /// @param argv the arguments, as in main
-/// @throws std::exception for a wrong option, for a build that cannot be recorded and for a wrong
-///         result
+/// @throws std::exception for a wrong option, for a build or a CSV file that cannot be used and
+///         for a wrong result
 void run(const int argc, char** argv) {
     const Options options(argc, argv,
                           {{"loops", "10000"}, {"reps", "10"}, {"max-threads", "32"}, {"csv", ""}});
@@ -100,10 +101,12 @@ void run(const int argc, char** argv) {
         run_checked(VARIANTS[0], 1, loops);
         for (int threads = 1; threads <= max_threads; threads *= 2) {
             const int actual = set_threads(threads);
-            for (const Variant &variant: VARIANTS) {
+            for (int i = 0; i < 2; i++) {
+                // The order changes at every round, so that no variant always runs first.
+                const Variant &variant = VARIANTS[(round + i) % 2];
                 const RunTime time = run_checked(variant, actual, loops);
                 if (round < WARMUP_RUNS) continue;
-                loop_times[{threads, variant.name}].push_back(time.wall_s / loops);
+                loop_times[{actual, variant.name}].push_back(time.wall_s / loops);
                 if (csv) {
                     csv->write({{"exp", "X2"},
                                 {"variant", variant.name},

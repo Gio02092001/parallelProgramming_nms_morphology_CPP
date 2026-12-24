@@ -92,8 +92,8 @@ RunTime run_checked(const Variant &variant, const int threads, const int increme
 /// prints the time of one increment.
 /// @param argc number of arguments, as in main
 /// @param argv the arguments, as in main
-/// @throws std::exception for a wrong option, for a build that cannot be recorded and for a wrong
-///         result
+/// @throws std::exception for a wrong option, for a build or a CSV file that cannot be used and
+///         for a wrong result
 void run(const int argc, char** argv) {
     const Options options(argc, argv,
                           {{"increments", "50000000"},
@@ -114,10 +114,12 @@ void run(const int argc, char** argv) {
         run_checked(VARIANTS[0], 1, increments);
         for (int threads = 1; threads <= max_threads; threads *= 2) {
             const int actual = set_threads(threads);
-            for (const Variant &variant: VARIANTS) {
+            for (int i = 0; i < 2; i++) {
+                // The order changes at every round, so that no variant always runs first.
+                const Variant &variant = VARIANTS[(round + i) % 2];
                 const RunTime time = run_checked(variant, actual, increments);
                 if (round < WARMUP_RUNS) continue;
-                increment_times[{threads, variant.name}].push_back(time.wall_s / increments);
+                increment_times[{actual, variant.name}].push_back(time.wall_s / increments);
                 if (csv) {
                     csv->write({{"exp", "X25"},
                                 {"variant", variant.name},

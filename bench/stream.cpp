@@ -77,8 +77,8 @@ void print_summary(const std::map<std::pair<int, int>, std::vector<double>> &wal
 /// prints the summary.
 /// @param argc number of arguments, as in main
 /// @param argv the arguments, as in main
-/// @throws std::exception for a wrong option, for a build that cannot be recorded and for a wrong
-///         result
+/// @throws std::exception for a wrong option, for a build or a CSV file that cannot be used, for
+///         too little memory and for a wrong result
 void run(const int argc, char** argv) {
     const Options options(argc, argv,
                           {{"n", "40000000"}, {"reps", "10"}, {"max-threads", "8"}, {"csv", ""}});
@@ -117,7 +117,7 @@ void run(const int argc, char** argv) {
                                              std::to_string(wrong) + " wrong elements");
                 }
                 if (round >= WARMUP_RUNS) {
-                    wall_times[{threads, k}].push_back(time.wall_s);
+                    wall_times[{actual, k}].push_back(time.wall_s);
                     if (csv) {
                         csv->write({{"exp", "X1"},
                                     {"variant", kernel.name},
