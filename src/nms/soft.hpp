@@ -1,11 +1,13 @@
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 #include <numeric>
 #include <vector>
 
 #include "nms/box.hpp"
 #include "nms/boxes.hpp"
+#include "nms/order.hpp"
 
 // How Soft-NMS lowers the score of a box that overlaps a better one.
 enum class Decay {
@@ -82,6 +84,57 @@ inline std::vector<ScoredBox> soft_seq_soa(const std::vector<Box> &boxes,
 
         for (int j = 0; j < last; j++)
             left.score[j] *= decay_factor(iou(current, box_at(left, j)), options);
+    }
+    return kept;
+}
+
+/// Runs Matrix NMS on one core, with the boxes as a structure of arrays (SoA). It is a Soft-NMS
+/// that uses only the scores of the input, so the new score of a box does not depend on the new
+/// scores of the others. A box lowers the scores of the later ones less if it is itself covered
+/// by a better box.
+/// @param boxes the boxes, in any order; no score may be NaN
+/// @param options kind of decay, sigma and the minimum score. The threshold is not used: the
+///        linear decay applies to any overlap
+/// @return the kept boxes with their new scores, from the highest to the lowest
+/// @throws std::bad_alloc if there is not enough memory
+inline std::vector<ScoredBox> matrix_seq_soa(const std::vector<Box> &boxes,
+                                             const SoftOptions &options) {
+    SoftOptions any_overlap = options;
+    any_overlap.threshold = 0.0f;
+    const std::vector<int> order = order_by_score(boxes);
+    const Boxes sorted = to_soa(arrange(boxes, order));
+    const int n = order.size();
+
+    // For each box, the factor of its largest IoU with a better box: 1 if it overlaps none.
+    std::vector<float> own_factor(n);
+    for (int i = 0; i < n; i++) {
+        const Box current = box_at(sorted, i);
+        float largest = 0.0f;
+        for (int k = 0; k < i; k++)
+            largest = std::max(largest, iou(box_at(sorted, k), current));
+        own_factor[i] = decay_factor(largest, any_overlap);
+    }
+
+    std::vector<Box> decayed = boxes;
+    for (int j = 0; j < n; j++) {
+        const Box current = box_at(sorted, j);
+        float factor = 1.0f;
+        for (int i = 0; i < j; i++) {
+            // Linear decay: a box identical to a better one has factor 0 and does not count.
+            if (own_factor[i] > 0.0f) {
+                const float overlap = iou(box_at(sorted, i), current);
+                factor = std::min(factor, decay_factor(overlap, any_overlap) / own_factor[i]);
+            }
+        }
+        decayed[order[j]].score *= factor;
+    }
+
+    // The new scores can change the order.
+    std::vector<ScoredBox> kept;
+    for (const int position: order_by_score(decayed)) {
+        if (decayed[position].score < options.min_score)
+            break;
+        kept.push_back({position, decayed[position].score});
     }
     return kept;
 }
