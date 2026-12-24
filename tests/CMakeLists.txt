@@ -61,6 +61,10 @@ add_executable(test_greedy test_greedy.cpp)
 target_link_libraries(test_greedy PRIVATE pp_flags)
 pp_add_test(test_greedy)
 
+add_executable(test_soft test_soft.cpp)
+target_link_libraries(test_soft PRIVATE pp_flags)
+pp_add_test(test_soft)
+
 # Positive control of a sanitizer build: the program makes one deliberate bug. A run of the
 # other tests without reports means something only if this bug is reported.
 if(PP_SANITIZER)
