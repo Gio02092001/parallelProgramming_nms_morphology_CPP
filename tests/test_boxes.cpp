@@ -3,7 +3,8 @@
 #include "check.hpp"
 #include "nms/boxes.hpp"
 
-/// Checks that the copy to one array per field keeps every value and the order of the boxes.
+/// Checks that the copy to one array per field keeps every value and the order of the boxes, and
+/// that box_at reads a box back.
 /// @return 0 if all checks passed, 1 otherwise
 int main() {
     // All the values are different, so a field copied to the wrong array is found.
@@ -15,6 +16,10 @@ int main() {
     CHECK((soa.x2 == AlignedVector<float>{3, 7, 11}));
     CHECK((soa.y2 == AlignedVector<float>{4, 8, 12}));
     CHECK((soa.score == AlignedVector<float>{0.5f, 0.25f, 0.75f}));
+
+    const Box second = box_at(soa, 1);
+    CHECK(second.x1 == 5.0f && second.y1 == 6.0f && second.x2 == 7.0f && second.y2 == 8.0f);
+    CHECK(second.score == 0.25f);
 
     // Without boxes all the arrays are empty.
     const Boxes none = to_soa({});

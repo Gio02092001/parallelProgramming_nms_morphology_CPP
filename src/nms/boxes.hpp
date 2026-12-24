@@ -36,3 +36,12 @@ inline Boxes to_soa(const std::vector<Box> &boxes) {
     }
     return soa;
 }
+
+/// Reads one box from a structure of arrays. In a loop the compiler removes the Box and loads
+/// only the fields that are used.
+/// @param boxes the boxes, one array per field
+/// @param i position of the box
+/// @return the box
+inline Box box_at(const Boxes &boxes, const int i) {
+    return {boxes.x1[i], boxes.y1[i], boxes.x2[i], boxes.y2[i], boxes.score[i]};
+}
