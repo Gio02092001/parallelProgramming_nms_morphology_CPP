@@ -55,7 +55,11 @@ def plot_cost(table):
 
 
 def main():
-    """Read the options and the CSV file, print the table and write the plot."""
+    """Read the options and the CSV file, print the table and write the plot.
+
+    Raises:
+        SystemExit: for wrong options or for a CSV file that cannot be summarized.
+    """
     args = plot_common.make_parser(__doc__.splitlines()[0]).parse_args()
     table = plot_common.time_per_operation(plot_common.read_runs(args.csv, "X2", "batch"), 1e-6)
     print("microseconds for one loop")

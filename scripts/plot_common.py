@@ -110,6 +110,9 @@ def summarize_runs(data):
     Returns:
         pd.DataFrame: one row for each pair (variant, number of threads), with the values
             of summarize as columns.
+
+    Raises:
+        SystemExit: if some variant has too few runs for the interval.
     """
     return data.groupby(["variant", "p_actual"])["wall_s"].apply(summarize).unstack()
 
@@ -126,6 +129,9 @@ def time_per_operation(data, unit):
         pd.DataFrame: the table of summarize_runs, plus:
             time: median time of one operation.
             time_low, time_high: ends of its 95% interval.
+
+    Raises:
+        SystemExit: if some variant has too few runs for the interval.
     """
     table = summarize_runs(data)
     scale = int(data["batch"].iloc[0]) * unit

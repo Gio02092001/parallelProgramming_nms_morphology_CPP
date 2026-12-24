@@ -34,6 +34,9 @@ def compute_bandwidth(data):
             are the values of plot_common.summarize, plus:
             gb_s: bandwidth from the median time, in GB/s.
             gb_s_low, gb_s_high: ends of its 95% interval, in GB/s.
+
+    Raises:
+        SystemExit: if some variant has too few runs for the interval.
     """
     table = plot_common.summarize_runs(data)
 
@@ -82,7 +85,11 @@ def plot_bandwidth(table, theoretical):
 
 
 def main():
-    """Read the options and the CSV file, print the table and write the plot."""
+    """Read the options and the CSV file, print the table and write the plot.
+
+    Raises:
+        SystemExit: for wrong options or for a CSV file that cannot be summarized.
+    """
     parser = plot_common.make_parser(__doc__.splitlines()[0])
     parser.add_argument("--theoretical", type=float, help="theoretical bandwidth in GB/s")
     args = parser.parse_args()
