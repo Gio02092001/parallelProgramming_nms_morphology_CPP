@@ -49,11 +49,15 @@ struct AlignedAllocator {
 };
 
 /// Compares two allocators.
+/// @tparam T type of the elements of the first allocator
+/// @tparam U type of the elements of the second allocator
 /// @return always true: each one can free the memory allocated by the other
 template <typename T, typename U>
 bool operator==(const AlignedAllocator<T> &, const AlignedAllocator<U> &) { return true; }
 
 /// Compares two allocators.
+/// @tparam T type of the elements of the first allocator
+/// @tparam U type of the elements of the second allocator
 /// @return always false, the opposite of ==
 template <typename T, typename U>
 bool operator!=(const AlignedAllocator<T> &, const AlignedAllocator<U> &) { return false; }

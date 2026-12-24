@@ -21,7 +21,7 @@ inline const std::vector<std::string> CSV_COLUMNS = {
     "operation",      // erosion, dilation, opening or closing
     "n_or_size",      // boxes, WIDTHxHEIGHT of images, or array elements
     "classes",        // number of classes of the boxes
-    "batch",          // inputs processed in one measured run
+    "batch",          // inputs, loops (X2) or increments (X25) in one measured run
     "k",              // side of the structuring element
     "shape",          // shape of the structuring element
     "nt",             // IoU threshold of NMS, not the number of threads

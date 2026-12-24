@@ -28,7 +28,7 @@ inline Schedule parse_schedule(const std::string &text) {
 }
 
 /// Sets the schedule of the next loops. Only the loops with schedule(runtime) follow it.
-/// It must always be called before a measurement, because the default is static with libomp and
+/// It must be called before such a loop is measured, because the default is static with libomp and
 /// dynamic with libgomp.
 /// @param schedule kind and chunk to use
 /// @throws std::invalid_argument if the kind is not static, dynamic or guided

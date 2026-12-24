@@ -49,6 +49,7 @@ std::vector<std::string> split(const std::string &line) {
 /// @param line index of the line, from 1 for the first row after the header
 /// @param column name of the column
 /// @return the text of the cell
+/// @throws std::out_of_range if the file has no such line or column
 std::string cell(const std::vector<std::string> &lines, const int line, const std::string &column) {
     const std::vector<std::string> names = split(lines.at(0));
     const std::vector<std::string> cells = split(lines.at(line));
