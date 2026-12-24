@@ -35,6 +35,11 @@ target_compile_options(pp_flags INTERFACE
 
 target_compile_options(pp_flags INTERFACE -march=native)
 
+# By default g++ does not vectorize a division that runs only under a condition, like the one in
+# iou(), because it could raise a floating-point exception. This program does not use them, and
+# clang++ ignores them by default.
+target_compile_options(pp_flags INTERFACE $<${PP_IS_GCC}:-fno-trapping-math>)
+
 # The size of a cache line depends on the machine, and alignas needs it at compile time.
 set(pp_line_size "${PP_CACHE_LINE_SIZE}")
 if(pp_line_size STREQUAL "")
