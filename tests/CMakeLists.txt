@@ -45,6 +45,10 @@ target_include_directories(test_stream PRIVATE ${PROJECT_SOURCE_DIR}/bench)
 target_link_libraries(test_stream PRIVATE pp_flags)
 pp_add_test(test_stream)
 
+add_executable(test_box test_box.cpp)
+target_link_libraries(test_box PRIVATE pp_flags)
+pp_add_test(test_box)
+
 # Positive control of a sanitizer build: the program makes one deliberate bug. A run of the
 # other tests without reports means something only if this bug is reported.
 if(PP_SANITIZER)
