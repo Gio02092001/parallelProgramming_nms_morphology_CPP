@@ -27,7 +27,7 @@ int main() {
     // Boxes that are not squares: common part 2 x 1 = 2, covered area 8 + 6 - 2 = 12.
     check_iou({0, 0, 4, 2, 0.9f}, {2, 1, 5, 3, 0.8f}, 2.0f / 12.0f);
 
-    // One box inside the other: 50 / 100, first at an edge and then in the middle.
+    // One box inside the other: 50 / 100 at an edge, then 25 / 100 away from the edges.
     check_iou(square, {0, 0, 5, 10, 0.8f}, 0.5f);
     check_iou(square, {2, 2, 7, 7, 0.8f}, 0.25f);
 
