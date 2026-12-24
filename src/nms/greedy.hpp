@@ -6,20 +6,6 @@
 #include "nms/boxes.hpp"
 #include "nms/order.hpp"
 
-/// Copies the boxes in the order of the visit, so that the hot loop of NMS reads them one after
-/// the other.
-/// @param boxes the boxes
-/// @param order positions in boxes, in the order of the visit
-/// @return the boxes: the first one is boxes[order[0]]
-/// @throws std::bad_alloc if there is not enough memory
-inline std::vector<Box> arrange(const std::vector<Box> &boxes, const std::vector<int> &order) {
-    std::vector<Box> arranged;
-    arranged.reserve(order.size());
-    for (const int position: order)
-        arranged.push_back(boxes[position]);
-    return arranged;
-}
-
 /// Runs greedy NMS on one core, with the boxes as an array of structures (AoS). It visits the
 /// boxes from the highest score to the lowest, keeps each box that is not suppressed, and
 /// suppresses the later boxes that overlap it too much.
