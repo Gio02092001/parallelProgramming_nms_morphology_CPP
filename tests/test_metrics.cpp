@@ -67,18 +67,32 @@ int main() {
     // even if its IoU with the first object is 85 / 115.
     CHECK(measure_quality({{on_second, {1.5f, 0, 11.5f, 10, 0.8f, 0}}}, near).recall == 0.5);
 
+    // Image 0 is empty. In image 1 three of the five objects are found, one of them twice. The
+    // recall is exactly 3 / 5, so the precision is 1 at the seven levels from 0 to 0.6.
+    const std::vector<Box> five = {{0, 0, 10, 10, 1, 0},
+                                   {100, 0, 110, 10, 1, 0},
+                                   {200, 0, 210, 10, 1, 0},
+                                   {300, 0, 310, 10, 1, 0},
+                                   {400, 0, 410, 10, 1, 0}};
+    const Quality three = measure_quality({{}, {five[0], five[1], five[2], five[2]}}, {{}, five});
+    CHECK(close(three.ap, 7.0 / 11.0));
+    CHECK(three.precision == 3.0 / 4.0);
+
     // Nothing to divide by.
     const Quality nothing_found = measure_quality({{}}, two);
     CHECK(nothing_found.precision == 0 && nothing_found.recall == 0 && nothing_found.ap == 0);
     const Quality no_objects = measure_quality(two, {{}});
     CHECK(no_objects.precision == 0 && no_objects.recall == 0 && no_objects.ap == 0);
-    bool refused = false;
-    try {
-        measure_quality({{}, {}}, two);
-    } catch (const std::invalid_argument &) {
-        refused = true;
+    // Fewer or more images of detections than the one image of objects.
+    for (const int images: {0, 2}) {
+        bool refused = false;
+        try {
+            measure_quality(std::vector<std::vector<Box>>(images), two);
+        } catch (const std::invalid_argument &) {
+            refused = true;
+        }
+        CHECK(refused);
     }
-    CHECK(refused);
 
     // On a synthetic scene the objects themselves are perfect detections. NMS removes most of the
     // repeated boxes, so the precision grows.
