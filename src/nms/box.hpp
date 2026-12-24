@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-// A detection: a rectangle with its sides parallel to the axes, and its score.
+// A detection: a rectangle with its sides parallel to the axes, its score and its class.
 // (x1, y1) is the corner with the smallest coordinates and (x2, y2) the opposite
 // one, in pixels, so x1 <= x2 and y1 <= y2.
 struct Box {
@@ -10,7 +10,8 @@ struct Box {
     float y1;
     float x2;
     float y2;
-    float score; // how sure the detector is
+    float score;   // how sure the detector is
+    int label = 0; // class of the object, from 0; it stays 0 if there is only one class
 };
 
 /// Computes the area of a box.
@@ -18,7 +19,8 @@ struct Box {
 /// @return width times height, in square pixels
 inline float area(const Box &box) { return (box.x2 - box.x1) * (box.y2 - box.y1); }
 
-/// Computes how much two boxes overlap (intersection over union, IoU). The scores are not used.
+/// Computes how much two boxes overlap (intersection over union, IoU). Scores and
+/// classes are not used.
 /// @param a first box
 /// @param b second box
 /// @return area of the common part divided by the area covered by the two boxes together: 0 if

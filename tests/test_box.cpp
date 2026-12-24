@@ -18,9 +18,10 @@ int main() {
     CHECK(area(square) == 100.0f);
     CHECK(area({1, 2, 4, 7, 0.5f}) == 15.0f); // 3 x 5
 
-    // Identical boxes. The score does not matter.
+    // Identical boxes. The score and the class do not matter.
     check_iou(square, square, 1.0f);
-    check_iou(square, {0, 0, 10, 10, 0.1f}, 1.0f);
+    check_iou(square, {0, 0, 10, 10, 0.1f, 3}, 1.0f);
+    CHECK(square.label == 0); // the class of a box that does not give one
 
     // Partial overlap: common part 8 x 5 = 40, covered area 100 + 100 - 40 = 160.
     check_iou(square, {2, 5, 12, 15, 0.8f}, 0.25f);
