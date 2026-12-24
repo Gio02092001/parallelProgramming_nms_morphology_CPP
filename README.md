@@ -10,6 +10,7 @@ Work in progress: this file grows with the code.
 
 Requirements: Linux on x86-64 (tested on WSL2 Ubuntu 24.04), CMake 3.20 or newer,
 clang++ with libomp (used for measurements) or g++ with libgomp.
+The plots need Python 3 with `matplotlib` and `pandas`.
 
 ```bash
 bash scripts/build.sh clang vec      # clang++, auto-vectorization on
@@ -45,6 +46,32 @@ the sanitizer found nothing in the code run by the tests, not that it was off.
 
 `run_sanitizers.sh` and `sysinfo.sh` need both clang++ and g++; ThreadSanitizer
 also needs libarcher.
+
+## Machine measurements
+
+Three programs measure costs and limits of the machine that can hold back a parallel loop.
+
+| Program | What it measures | Plot script | Official data |
+|---|---|---|---|
+| `stream` | memory bandwidth, with the kernels copy, scale, add and triad | `plot_stream.py` | `results/X1.csv` |
+| `barrier` | time to start the threads and to synchronize them after a loop | `plot_barrier.py` | `results/X2.csv` |
+| `false_sharing` | time of an increment when the counters of the threads share a cache line, and when they do not | `plot_false_sharing.py` | `results/X25.csv` |
+
+```bash
+build-clang-vec/bench/false_sharing                                  # only prints the times
+build-clang-vec/bench/false_sharing --reps 30 --csv /tmp/fs.csv      # also writes one row per run
+python3 scripts/plot_false_sharing.py /tmp/fs.csv /tmp/plots         # table and PDF plot
+```
+
+The other two work in the same way. `--csv` adds rows to an existing file, so use a
+new file for a new series; the plots need at least 6 repetitions. Only the `vec` and
+`novec` Release builds can write a CSV file.
+
+Use an idle machine that is connected to mains power.
+
+`--reps` and `--max-threads` are common to the three programs. The work of a run is
+`--n` (elements of an array) for `stream`, `--loops` for `barrier` and `--increments`
+for `false_sharing`.
 
 ## Common tools
 
