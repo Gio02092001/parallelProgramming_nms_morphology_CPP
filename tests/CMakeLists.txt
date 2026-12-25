@@ -80,6 +80,11 @@ add_executable(test_soft test_soft.cpp)
 target_link_libraries(test_soft PRIVATE pp_flags)
 pp_add_test(test_soft)
 
+add_executable(test_soft_omp test_soft_omp.cpp)
+target_link_libraries(test_soft_omp PRIVATE pp_flags)
+pp_add_test(test_soft_omp)
+set_tests_properties(test_soft_omp PROPERTIES TIMEOUT 120) # as for test_greedy_omp
+
 add_executable(test_classes test_classes.cpp)
 target_link_libraries(test_classes PRIVATE pp_flags)
 pp_add_test(test_classes)
