@@ -88,6 +88,11 @@ add_executable(test_grid_omp test_grid_omp.cpp)
 target_link_libraries(test_grid_omp PRIVATE pp_flags)
 pp_add_test(test_grid_omp)
 
+add_executable(test_cells_omp test_cells_omp.cpp)
+target_link_libraries(test_cells_omp PRIVATE pp_flags)
+pp_add_test(test_cells_omp)
+set_tests_properties(test_cells_omp PROPERTIES TIMEOUT 120) # a lock not released blocks the threads
+
 add_executable(test_soft test_soft.cpp)
 target_link_libraries(test_soft PRIVATE pp_flags)
 pp_add_test(test_soft)
