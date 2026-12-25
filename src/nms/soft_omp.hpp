@@ -95,3 +95,37 @@ inline std::vector<ScoredBox> soft_omp_soa(const Boxes &boxes, const SoftOptions
     }
     return kept;
 }
+
+/// Runs Matrix NMS with the boxes divided among the threads. The result is the same as that of
+/// matrix_seq_soa, because one thread does all the work for a box, with the same operations in the
+/// same order. The number of threads and the schedule are those set before the call, with
+/// set_threads and set_schedule. Each box is compared with all the better ones, so the last boxes
+/// need more work than the first ones: with equal parts the last thread is the slowest.
+/// @param boxes the boxes, in any order; no score may be NaN
+/// @param options kind of decay, sigma and the minimum score, as in matrix_seq_soa
+/// @return the kept boxes with their new scores, from the highest to the lowest
+/// @throws std::bad_alloc if there is not enough memory
+inline std::vector<ScoredBox> matrix_omp_soa(const Boxes &boxes, const SoftOptions &options) {
+    SoftOptions any_overlap = options;
+    any_overlap.threshold = 0.0f;
+    const std::vector<int> order = order_by_score(boxes.score);
+    const Boxes sorted = arrange(boxes, order);
+    const int n = order.size();
+
+    // For each box, the factor of its largest IoU with a better box: 1 if it overlaps none.
+    std::vector<float> own_factor(n);
+    AlignedVector<float> decayed = boxes.score; // the new scores, in the order of the input
+#pragma omp parallel default(none) shared(sorted, order, own_factor, decayed, any_overlap, n)
+    {
+#pragma omp for schedule(runtime)
+        for (int i = 0; i < n; i++)
+            own_factor[i] = own_decay(sorted, i, any_overlap);
+
+        // The barrier at the end of the first loop is needed: a box reads the factors of all the
+        // better ones, which other threads may have computed.
+#pragma omp for schedule(runtime)
+        for (int j = 0; j < n; j++)
+            decayed[order[j]] *= matrix_decay(sorted, own_factor, j, any_overlap);
+    }
+    return keep_high_scores(decayed, options.min_score); // the order can be a new one
+}
