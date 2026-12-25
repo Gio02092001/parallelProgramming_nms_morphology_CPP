@@ -35,3 +35,7 @@ pp_add_run(nms_blocks_smoke nms_blocks --boxes 1000 --batch 2 --max-threads 2 --
 # Not a test: it prints which clock omp_get_wtime reads with this compiler.
 add_executable(clock_check clock_check.cpp)
 target_link_libraries(clock_check PRIVATE pp_flags)
+
+# Not a test: with libomp 18 the nowait mode crashes in some of the runs.
+add_executable(task_nowait task_nowait.cpp)
+target_link_libraries(task_nowait PRIVATE pp_flags)
