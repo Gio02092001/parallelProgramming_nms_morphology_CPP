@@ -4,7 +4,6 @@
 // Usage: nms_matrix [--boxes N] [--batch B] [--reps R] [--seed S] [--csv FILE]
 // One measured run elaborates B scenes of N boxes. Without --csv the times are only printed.
 
-#include <algorithm>
 #include <cstdio>
 #include <exception>
 #include <optional>
@@ -20,12 +19,10 @@
 #include "nms/greedy.hpp"
 #include "nms/greedy_matrix_omp.hpp"
 #include "nms/scene.hpp"
+#include "scenes.hpp"
 
 // Largest IoU allowed between two kept boxes.
 constexpr float THRESHOLD = 0.5f;
-
-// Boxes in all the different scenes of a batch, as in nms_bench.cpp.
-constexpr int DIFFERENT_BOXES = 100000;
 
 // One version to measure, with its times.
 struct Configuration {
@@ -35,22 +32,6 @@ struct Configuration {
     std::vector<double> wall_s; // whole algorithm, one value for each measured run
     std::vector<double> read_s; // only the reading of the matrix
 };
-
-/// Creates the scenes of a batch. They are different, because the same small scene repeated many
-/// times would be faster than real images.
-/// @param scene_options size of a scene, and seed of the first one: each other scene adds 1
-/// @param batch number of scenes in a measured run
-/// @return the different scenes, at least one scene and at most batch
-/// @throws std::bad_alloc if there is not enough memory
-std::vector<Boxes> make_scenes(SceneOptions scene_options, const int batch) {
-    const int count = std::clamp(DIFFERENT_BOXES / scene_options.boxes, 1, batch);
-    std::vector<Boxes> scenes;
-    for (int i = 0; i < count; i++) {
-        scenes.push_back(to_soa(make_scene(scene_options).boxes));
-        scene_options.seed++;
-    }
-    return scenes;
-}
 
 /// Checks that every version keeps the same boxes as the sequential one, in the same order.
 /// @param scenes the different scenes
@@ -119,7 +100,8 @@ void run(const int argc, char** argv) {
     // have the same cost.
     set_schedule({"dynamic", 16});
     const Schedule schedule = get_schedule();
-    const std::vector<Boxes> scenes = make_scenes(scene_options, batch);
+    const std::vector<Boxes> scenes =
+        make_scenes(scene_options, count_different_scenes(scene_options.boxes, batch));
     const long long expected_kept = check_results(scenes, configurations, batch);
     const double kept_per_scene = static_cast<double>(expected_kept) / batch;
 
