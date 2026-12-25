@@ -26,6 +26,12 @@ target_link_libraries(nms_bench PRIVATE pp_flags)
 # scenes of 100 boxes, so this batch also repeats some of them.
 pp_add_run(nms_bench_smoke nms_bench --boxes 100 --batch 1002 --reps 1)
 
+add_executable(nms_blocks nms_blocks.cpp)
+target_link_libraries(nms_blocks PRIVATE pp_flags)
+# A short run: the program fails if a version keeps different boxes. The largest blocks have
+# more boxes than the scene.
+pp_add_run(nms_blocks_smoke nms_blocks --boxes 1000 --batch 2 --max-threads 2 --reps 1)
+
 # Not a test: it prints which clock omp_get_wtime reads with this compiler.
 add_executable(clock_check clock_check.cpp)
 target_link_libraries(clock_check PRIVATE pp_flags)
