@@ -21,8 +21,8 @@ bool same_boxes(const std::vector<ScoredBox> &a, const std::vector<ScoredBox> &b
     return true;
 }
 
-/// Compares the parallel version of Soft-NMS with the sequential one, with 1 to 8 threads, every
-/// kind of schedule and both kinds of decay.
+/// Compares the parallel version of Soft-NMS with the sequential one, with 1 to 8 threads and
+/// both kinds of decay.
 /// @return 0 if all checks passed, 1 otherwise
 int main() {
     // The threshold, sigma and the minimum differ from each other and from the default ones. With
@@ -37,18 +37,14 @@ int main() {
     const std::vector<Boxes> scenes = exact_scenes();
     for (int threads = 1; threads <= 8; threads++) {
         CHECK(set_threads(threads) == threads);
-        for (const char* schedule: {"static", "static,1", "static,16", "dynamic,1", "dynamic,16",
-                                    "guided,1", "guided,16"}) {
-            set_schedule(parse_schedule(schedule));
-            for (const Boxes &scene: scenes) {
-                for (std::size_t i = 0; i < cases.size(); i++) {
-                    const bool same =
-                        same_boxes(soft_omp_soa(scene, cases[i]), soft_seq_soa(scene, cases[i]));
-                    CHECK(same);
-                    if (!same) {
-                        std::cerr << scene.score.size() << " boxes, case " << i << ", " << threads
-                                  << " threads, " << schedule << "\n";
-                    }
+        for (const Boxes &scene: scenes) {
+            for (std::size_t i = 0; i < cases.size(); i++) {
+                const bool same =
+                    same_boxes(soft_omp_soa(scene, cases[i]), soft_seq_soa(scene, cases[i]));
+                CHECK(same);
+                if (!same) {
+                    std::cerr << scene.score.size() << " boxes, case " << i << ", " << threads
+                              << " threads\n";
                 }
             }
         }

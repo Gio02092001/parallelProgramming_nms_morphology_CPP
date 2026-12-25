@@ -32,7 +32,7 @@ inline BestBox better_of(const BestBox &a, const BestBox &b) {
 
 /// Runs Soft-NMS with two loops divided among the threads: the search for the highest score and
 /// the update of the scores. The result is the same as that of soft_seq_soa. The number of
-/// threads and the schedule are those set before the call, with set_threads and set_schedule.
+/// threads is the one set before the call, with set_threads.
 /// @param boxes the boxes, in any order; no score may be NaN
 /// @param options kind of decay, its parameter and the minimum score
 /// @return the kept boxes with their new scores, from the highest to the lowest
@@ -60,7 +60,8 @@ inline std::vector<ScoredBox> soft_omp_soa(const Boxes &boxes, const SoftOptions
 
         for (int n = total; n > 0; n--) {
             // Each thread searches its own part. The results are joined at the end of the loop.
-#pragma omp for schedule(runtime) reduction(best_box : best)
+            // Both loops use schedule(static), for the same reason as in greedy_omp_soa.
+#pragma omp for schedule(static) reduction(best_box : best)
             for (int j = 0; j < n; j++)
                 best = better_of(best, {score[j], place[j], j});
 
@@ -83,8 +84,9 @@ inline std::vector<ScoredBox> soft_omp_soa(const Boxes &boxes, const SoftOptions
             const Box current = chosen;
             if (current.score < options.min_score)
                 break;
-            // The barrier at the end of this loop is needed: the next search reads the new scores.
-#pragma omp for schedule(runtime)
+            // No barrier is needed here. The next search has the same number of iterations and the
+            // same static schedule, so each thread reads only the scores that it has updated.
+#pragma omp for schedule(static) nowait
             for (int j = 0; j < last; j++) {
                 const Box other = {x1[j], y1[j], x2[j], y2[j], 0.0f}; // iou ignores the score
                 score[j] *= decay_factor(iou(current, other), options);
