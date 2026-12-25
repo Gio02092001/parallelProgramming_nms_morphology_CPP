@@ -1,5 +1,5 @@
 // Time of NMS on synthetic scenes. For now it has the sequential greedy versions, the reference
-// of every speedup (experiment X4).
+// of every speedup (experiment X4, or X12 in the novec build).
 // Usage: nms_bench [--boxes N] [--batch B] [--reps R] [--seed S] [--csv FILE]
 // One measured run elaborates B scenes of N boxes: with small scenes a run needs many of them to
 // last long enough. Without --csv the times are only printed.
@@ -150,7 +150,8 @@ void run(const int argc, char** argv) {
             if (round < WARMUP_RUNS) continue;
             times[variant.name].push_back(time.wall_s);
             if (csv) {
-                csv->write({{"exp", "X4"},
+                // The novec build is used only to measure the effect of SIMD.
+                csv->write({{"exp", BUILD_NAME == std::string("vec") ? "X4" : "X12"},
                             {"variant", variant.name},
                             {"problem", "nms"},
                             {"n_or_size", std::to_string(scene_options.boxes)},

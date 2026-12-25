@@ -82,15 +82,16 @@ options and seed always give the same boxes, so the scenes are not stored in the
 | Program | What it does | Official data |
 |---|---|---|
 | `bench/make_scenes` | writes the boxes and the real objects of the scenes to CSV files | |
-| `bench/nms_bench` | time of sequential greedy NMS, with the boxes as AoS and as SoA | `results/X4.csv` |
+| `bench/nms_bench` | time of sequential greedy NMS, with the boxes as AoS and as SoA | `results/X4.csv`, `results/X12.csv` (`novec` build) |
 | `bench/nms_blocks` | time of parallel greedy NMS on blocks of the sorted list, for each block size and number of threads | `results/X9.csv` |
 | `scripts/run_nms_seq.sh` | runs `nms_bench` with 100, 1000, 10 000 and 100 000 boxes | `results/X4.csv` |
 | `scripts/profile_nms.py` | share of time and instructions of each phase of sequential NMS | `results/X3.csv` |
+| `scripts/cache_nms.sh` | cache misses simulated by callgrind, with the boxes as AoS and as SoA and with the suppression matrix read by rows and by columns | `results/X26.csv` |
 | `bench/nms_locks` | time to put the boxes in the cells of a grid with one lock, with one lock for each cell and without locks, and wait of the threads | `results/X11.csv` |
 | `bench/nms_matrix` | time of parallel greedy NMS with a suppression matrix, read by rows and by columns | `results/X13.csv` |
 | `bench/nms_quality` | how much the result of the relaxed versions differs from the sequential one, and their precision, recall and AP | `results/X14.csv` |
 | `bench/nms_relaxed` | time of the versions measured by `nms_quality`, with 1 and 4 threads | `results/X5.csv` |
-| `bench/nms_speedup` | speedup of the exact parallel versions over the sequential one, for each number of threads | `results/X5.csv` |
+| `bench/nms_speedup` | speedup of the exact parallel versions over the sequential one, for each number of threads | `results/X5.csv`, `results/X12.csv` (`novec` build) |
 | `bench/nms_strategies` | speedup and load imbalance when the threads share the inner loop, the classes or the images (`--exp X7`), and with each schedule (`--exp X8`) | `results/X7.csv`, `results/X8.csv` |
 | `bench/sync_cost` | time of one shared update with `reduction`, `atomic` and `critical` | `results/X10.csv` |
 | `scripts/plot_nms_blocks.py` | table and plot of the times of `nms_blocks` | `results/plots/nms_blocks.pdf` |

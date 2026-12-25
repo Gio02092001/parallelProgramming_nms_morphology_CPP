@@ -1,4 +1,5 @@
-// Speedup of the exact parallel versions of NMS with 1, 2, 4, ... threads (experiment X5).
+// Speedup of the exact parallel versions of NMS with 1, 2, 4, ... threads (experiment X5, or X12
+// in the novec build, which measures the effect of SIMD).
 // Usage: nms_speedup [--group inner|blocks|matrix|soft] [--boxes N] [--batch B] [--reps R]
 //                    [--max-threads P] [--seed S] [--csv FILE]
 // One execution measures one group of versions, always together with its sequential reference.
@@ -205,7 +206,7 @@ void run(const int argc, char** argv) {
     const double kept_per_scene = static_cast<double>(expected_kept) / batch;
 
     // Common to all the rows of the CSV file.
-    CsvRow common = {{"exp", "X5"},
+    CsvRow common = {{"exp", BUILD_NAME == std::string("vec") ? "X5" : "X12"},
                      {"problem", "nms"},
                      {"n_or_size", std::to_string(scene_options.boxes)},
                      {"classes", std::to_string(scene_options.classes)},
