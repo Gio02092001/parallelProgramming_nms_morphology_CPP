@@ -57,6 +57,10 @@ add_executable(test_order test_order.cpp)
 target_link_libraries(test_order PRIVATE pp_flags)
 pp_add_test(test_order)
 
+add_executable(test_order_omp test_order_omp.cpp)
+target_link_libraries(test_order_omp PRIVATE pp_flags)
+pp_add_test(test_order_omp)
+
 add_executable(test_greedy test_greedy.cpp)
 target_link_libraries(test_greedy PRIVATE pp_flags)
 pp_add_test(test_greedy)

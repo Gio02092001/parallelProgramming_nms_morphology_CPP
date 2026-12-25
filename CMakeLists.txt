@@ -84,7 +84,7 @@ if(PP_SANITIZER STREQUAL "thread")
     get_filename_component(pp_omp_dir "${OpenMP_omp_LIBRARY}" DIRECTORY)
     find_library(PP_ARCHER_LIBRARY archer HINTS "${pp_omp_dir}" REQUIRED)
     set(PP_TEST_ENV "OMP_TOOL_LIBRARIES=${PP_ARCHER_LIBRARY}"
-                    "TSAN_OPTIONS=ignore_noninstrumented_modules=1")
+                    "TSAN_OPTIONS=ignore_noninstrumented_modules=1 suppressions='${PROJECT_SOURCE_DIR}/tests/tsan_suppressions.txt'")
     set(PP_TEST_LAUNCHER setarch x86_64 -R)
 elseif(PP_SANITIZER STREQUAL "address")
     target_compile_options(pp_flags INTERFACE -fsanitize=address -g -fno-omit-frame-pointer)

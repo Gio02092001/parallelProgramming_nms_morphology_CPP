@@ -1,0 +1,9 @@
+# False alarms of ThreadSanitizer with OpenMP tasks. libomp copies the firstprivate values of a
+# task in its own memory and uses that memory again for later tasks. ThreadSanitizer does not see
+# the synchronization inside libomp, so it reports a race between the two uses, also in a program
+# without shared data.
+# The rule hides only the races where one of the two accesses is made directly by the body of the
+# first task of a source file, which has the name below. The names of the next tasks end with a
+# number, so their false alarms are still reported. The body of a task must only call a function:
+# the accesses made by that function are still checked.
+race_top:^.omp_outlined.$

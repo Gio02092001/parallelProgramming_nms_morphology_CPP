@@ -8,6 +8,19 @@
 #include "nms/box.hpp"
 #include "nms/boxes.hpp"
 
+/// Says which of two boxes NMS visits first: the one with the higher score or, if the scores are
+/// equal, the one at the lower position. Two boxes are never equal, so there is only one order.
+/// @param score_a score of the first box; not NaN, because NaN cannot be compared
+/// @param a position of the first box in the input
+/// @param score_b score of the second box; not NaN
+/// @param b position of the second box in the input
+/// @return true if the first box comes before the second one
+inline bool visited_before(const float score_a, const int a, const float score_b, const int b) {
+    if (score_a != score_b)
+        return score_a > score_b;
+    return a < b;
+}
+
 /// Finds the order in which NMS visits the boxes: from the highest score to the lowest. Boxes
 /// with the same score keep the order they have in the input.
 /// @tparam Score type of score, deduced by the compiler
@@ -21,11 +34,7 @@ std::vector<int> order_by(const int n, const Score &score) {
     std::vector<int> order(n);
     std::iota(order.begin(), order.end(), 0); // 0, 1, 2, ...
     std::sort(order.begin(), order.end(), [&score](const int a, const int b) {
-        if (score(a) != score(b))
-            return score(a) > score(b);
-        // std::sort may swap equal elements. Comparing the positions leaves no equal elements,
-        // so the result is always the same.
-        return a < b;
+        return visited_before(score(a), a, score(b), b);
     });
     return order;
 }
