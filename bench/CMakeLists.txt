@@ -42,6 +42,22 @@ target_link_libraries(nms_matrix PRIVATE pp_flags)
 # A short run: the program fails if one of the two orders keeps different boxes.
 pp_add_run(nms_matrix_smoke nms_matrix --boxes 1000 --batch 2 --reps 1)
 
+add_executable(nms_speedup nms_speedup.cpp)
+target_link_libraries(nms_speedup PRIVATE pp_flags)
+# A short run of each group: the program fails if a version keeps different boxes.
+foreach(group inner blocks matrix soft)
+    pp_add_run(nms_speedup_${group}_smoke nms_speedup
+        --group ${group} --boxes 1000 --batch 2 --max-threads 2 --reps 1)
+endforeach()
+
+add_executable(nms_strategies nms_strategies.cpp)
+target_link_libraries(nms_strategies PRIVATE pp_flags)
+# A short run of each experiment: the program fails if a version keeps different boxes.
+pp_add_run(nms_strategies_x7_smoke nms_strategies
+    --exp X7 --boxes 1000 --images 4 --max-threads 2 --reps 1)
+pp_add_run(nms_strategies_x8_smoke nms_strategies
+    --exp X8 --boxes 1000 --images 2 --reps 1)
+
 # Not a test: it prints which clock omp_get_wtime reads with this compiler.
 add_executable(clock_check clock_check.cpp)
 target_link_libraries(clock_check PRIVATE pp_flags)

@@ -27,8 +27,8 @@ inline const std::vector<std::string> CSV_COLUMNS = {
     "nt",             // IoU threshold of NMS, not the number of threads
     "p_req",          // requested threads
     "p_actual",       // threads that the region really had
-    "schedule_req",   // requested kind of schedule, empty without schedule(runtime)
-    "schedule_eff",   // kind used by the loop, empty without schedule(runtime)
+    "schedule_req",   // requested kind of schedule, empty if the program does not set it
+    "schedule_eff",   // kind read back from OpenMP, empty in the same case
     "wait_policy",    // OMP_WAIT_POLICY, or default
     "spin",           // KMP_BLOCKTIME or GOMP_SPINCOUNT, or default
     "chunk",          // chunk of the runtime, 0 = equal parts (static)
