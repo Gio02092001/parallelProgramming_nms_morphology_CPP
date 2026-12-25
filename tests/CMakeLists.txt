@@ -80,6 +80,10 @@ add_executable(test_greedy_matrix test_greedy_matrix.cpp)
 target_link_libraries(test_greedy_matrix PRIVATE pp_flags)
 pp_add_test(test_greedy_matrix)
 
+add_executable(test_optimistic_omp test_optimistic_omp.cpp)
+target_link_libraries(test_optimistic_omp PRIVATE pp_flags)
+pp_add_test(test_optimistic_omp)
+
 add_executable(test_soft test_soft.cpp)
 target_link_libraries(test_soft PRIVATE pp_flags)
 pp_add_test(test_soft)
