@@ -4,6 +4,7 @@
 #include <stdexcept>
 #include <vector>
 
+#include "common/thread_times.hpp"
 #include "common/timer.hpp"
 #include "nms/box.hpp"
 #include "nms/boxes.hpp"
@@ -12,15 +13,17 @@
 
 /// Runs greedy NMS with the inner loop divided among the threads: for each kept box, they
 /// suppress together the later boxes that overlap it. The result is the same as that of
-/// greedy_seq_soa. The number of threads and the schedule are those set before the call, with
-/// set_threads and set_schedule.
+/// greedy_seq_soa. The number of threads is the one set before the call, with set_threads.
 /// @param boxes the boxes, in any order; no score may be NaN
 /// @param threshold largest IoU allowed between two kept boxes, from 0 to 1
 /// @param parallel_sort true if the threads also share the sorting of the boxes
+/// @param times if given, each thread adds the time that it spends in its parts of the inner loop,
+///        without the waits. It must have a slot for each thread
 /// @return positions in the input of the kept boxes, from the highest score to the lowest
 /// @throws std::bad_alloc if there is not enough memory
 inline std::vector<int> greedy_omp_soa(const Boxes &boxes, const float threshold,
-                                       const bool parallel_sort = false) {
+                                       const bool parallel_sort = false,
+                                       ThreadTimes* const times = nullptr) {
     const std::vector<int> order =
         parallel_sort ? order_by_score_omp(boxes.score) : order_by_score(boxes.score);
     const Boxes sorted = arrange(boxes, order);
@@ -28,7 +31,7 @@ inline std::vector<int> greedy_omp_soa(const Boxes &boxes, const float threshold
 
     std::vector<unsigned char> suppressed(n, 0); // 1 if a kept box overlaps this one too much
     // One region for the whole algorithm, so the threads start only once.
-#pragma omp parallel default(none) shared(sorted, suppressed, n, threshold)
+#pragma omp parallel default(none) shared(sorted, suppressed, n, threshold, times)
     {
         // Each thread has its own pointers. If the loop used the shared vectors, the compilers
         // would not vectorize it: a write to a flag might change the address of an array.
@@ -37,20 +40,30 @@ inline std::vector<int> greedy_omp_soa(const Boxes &boxes, const float threshold
         const float* x2 = sorted.x2.data();
         const float* y2 = sorted.y2.data();
         unsigned char* flags = suppressed.data();
+        double working_s = 0.0; // time of this thread in the inner loops
 
         // Every thread runs the outer loop and finds the same kept boxes.
         for (int i = 0; i < n; i++) {
             if (flags[i])
                 continue;
             const Box current = box_at(sorted, i);
-            // The barrier at the end of this loop is needed: the next boxes can be visited only
-            // when the suppressions of this one are complete.
-#pragma omp for schedule(runtime)
+            const double start = times != nullptr ? wall_time() : 0.0;
+            // Equal parts, because all the iterations have the same cost. This loop starts once for
+            // each kept box, and schedule(runtime) would cost more than the work with few boxes.
+            // With nowait the time of a thread does not include the wait for the others.
+#pragma omp for schedule(static) nowait
             for (int j = i + 1; j < n; j++) {
                 const Box other = {x1[j], y1[j], x2[j], y2[j], 0.0f}; // iou ignores the score
                 flags[j] |= iou(current, other) > threshold;
             }
+            if (times != nullptr)
+                working_s += wall_time() - start;
+            // This barrier is needed: the next boxes can be visited only when the suppressions of
+            // this one are complete.
+#pragma omp barrier
         }
+        if (times != nullptr)
+            times->add(working_s);
     }
 
     std::vector<int> kept;

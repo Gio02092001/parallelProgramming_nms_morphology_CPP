@@ -6,6 +6,8 @@
 
 #include "check.hpp"
 #include "common/omp_setup.hpp"
+#include "common/thread_times.hpp"
+#include "common/timer.hpp"
 #include "nms/greedy.hpp"
 #include "nms/scene.hpp"
 
@@ -58,4 +60,21 @@ void check_exact(const Nms &nms,
             }
         }
     }
+}
+
+/// Measures the working time of 4 threads and checks that it is possible.
+/// @tparam Run type of run, deduced by the compiler
+/// @param run a parallel version of NMS: it takes the ThreadTimes to fill
+/// @return mean time divided by the time of the slowest thread: 1 if the threads work equally, 0.25
+///         if only one of them works
+template <typename Run>
+double check_thread_times(const Run &run) {
+    set_threads(4);
+    ThreadTimes times(4);
+    const double start = wall_time();
+    run(times);
+    const double elapsed = wall_time() - start;
+    CHECK(times.mean() > 0.0);
+    CHECK(times.max() < elapsed);
+    return times.mean() / times.max();
 }
