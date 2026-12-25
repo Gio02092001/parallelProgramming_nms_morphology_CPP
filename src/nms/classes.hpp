@@ -26,8 +26,9 @@ inline std::vector<std::vector<int>> group_by_class(const Boxes &boxes) {
 }
 
 /// Runs greedy NMS on the boxes of one class.
-/// @param boxes the boxes of all the classes
-/// @param group positions of the boxes of the class
+/// @param boxes the boxes of all the classes; no score may be NaN
+/// @param group positions of the boxes of the class, in increasing order: the order of equal scores
+///        depends on it
 /// @param threshold largest IoU allowed between two kept boxes, from 0 to 1
 /// @return positions in boxes of the kept boxes of the class
 /// @throws std::bad_alloc if there is not enough memory
@@ -40,7 +41,7 @@ inline std::vector<int> greedy_one_class(const Boxes &boxes, const std::vector<i
 }
 
 /// Puts together the kept boxes of all the classes.
-/// @param boxes the boxes of all the classes
+/// @param boxes the boxes of all the classes; no score may be NaN
 /// @param kept_by_class for each class, positions in boxes of its kept boxes
 /// @return the same positions, from the highest score to the lowest
 /// @throws std::bad_alloc if there is not enough memory
