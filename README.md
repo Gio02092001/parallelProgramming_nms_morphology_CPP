@@ -86,6 +86,7 @@ options and seed always give the same boxes, so the scenes are not stored in the
 | `bench/nms_blocks` | time of parallel greedy NMS on blocks of the sorted list, for each block size and number of threads | `results/X9.csv` |
 | `scripts/run_nms_seq.sh` | runs `nms_bench` with 100, 1000, 10 000 and 100 000 boxes | `results/X4.csv` |
 | `scripts/profile_nms.py` | share of time and instructions of each phase of sequential NMS | `results/X3.csv` |
+| `bench/nms_matrix` | time of parallel greedy NMS with a suppression matrix, read by rows and by columns | `results/X13.csv` |
 | `bench/sync_cost` | time of one shared update with `reduction`, `atomic` and `critical` | `results/X10.csv` |
 | `scripts/plot_nms_blocks.py` | table and plot of the times of `nms_blocks` | `results/plots/nms_blocks.pdf` |
 
@@ -97,7 +98,8 @@ python3 scripts/profile_nms.py /tmp/x3.csv --boxes 1000 --reps 1     # needs gpe
 ```
 
 `--batch` is the number of scenes in a measured run: small scenes need many of them to last
-long enough. Both benchmarks compare the kept boxes of their versions and stop if they differ.
+long enough. In `sync_cost` it is the number of times that the loop is repeated, 100 times more with
+`reduction`. Every benchmark checks its results and stops if one is wrong.
 
 ## Common tools
 

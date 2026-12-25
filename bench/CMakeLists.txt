@@ -37,6 +37,11 @@ target_link_libraries(sync_cost PRIVATE pp_flags)
 # A short run: the program fails if a variant gives a wrong result.
 pp_add_run(sync_cost_smoke sync_cost --boxes 1000 --batch 2 --max-threads 4 --reps 1)
 
+add_executable(nms_matrix nms_matrix.cpp)
+target_link_libraries(nms_matrix PRIVATE pp_flags)
+# A short run: the program fails if one of the two orders keeps different boxes.
+pp_add_run(nms_matrix_smoke nms_matrix --boxes 1000 --batch 2 --reps 1)
+
 # Not a test: it prints which clock omp_get_wtime reads with this compiler.
 add_executable(clock_check clock_check.cpp)
 target_link_libraries(clock_check PRIVATE pp_flags)
