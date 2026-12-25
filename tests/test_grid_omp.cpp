@@ -40,6 +40,15 @@ void test_counterexamples() {
     // side, so all the cells with a box see the whole chain.
     CHECK((grid_omp_soa(chain, 0.3f, 3, Border::HALO) == std::vector<int>{0, 2}));
 
+    // The same chain, vertical and with boxes 2 pixels wide: the halo must be as large in this
+    // direction too, and it depends on the longest side, not on the width.
+    const Boxes tall = to_soa({{0, 4, 2, 14, 0.9f},
+                               {0, 8, 2, 18, 0.8f},
+                               {0, 12, 2, 22, 0.7f},
+                               {0, 16, 2, 26, 0.6f}});
+    CHECK((greedy_seq_soa(tall, 0.3f) == std::vector<int>{0, 2}));
+    CHECK((grid_omp_soa(tall, 0.3f, 3, Border::HALO) == std::vector<int>{0, 2}));
+
     // With the halo a box can also be missing. Here the neighbours have an IoU of 19 / 61, and
     // boxes 0 and 2 are apart. The centres have x = 39, 60 and 81, so with cells of 40 pixels each
     // box has its own cell. The third cell does not see box 0, so box 1 suppresses box 2.
@@ -79,13 +88,16 @@ void test_side() {
             CHECK(grid_omp_soa(scene, 0.5f, huge, border) == greedy_seq_soa(scene, 0.5f));
     }
 
-    // A box partly outside the image has a negative centre.
-    const Boxes outside = to_soa({{-20, -20, 10, 10, 0.9f}, {-19, -20, 11, 10, 0.8f}});
-    CHECK(grid_omp_soa(outside, 0.5f, 10, Border::NONE) == std::vector<int>{0});
+    // A box partly outside the image can have a negative centre. Here the first centre is at -11
+    // and the second one at -9: both boxes must go in the first cell, not one cell apart.
+    const Boxes left = to_soa({{-36, 0, 14, 30, 0.9f}, {-34, 0, 16, 30, 0.8f}});
+    const Boxes above = to_soa({{0, -36, 30, 14, 0.9f}, {0, -34, 30, 16, 0.8f}});
+    CHECK(grid_omp_soa(left, 0.5f, 10, Border::NONE) == std::vector<int>{0});
+    CHECK(grid_omp_soa(above, 0.5f, 10, Border::NONE) == std::vector<int>{0});
 
     // With a side of 1 pixel the second scene needs 10^10 cells.
     const Boxes wide = to_soa({{0, 0, 200000, 200000, 0.9f}});
-    for (const auto &[scene, side]: {std::pair(outside, 0), std::pair(wide, 1)}) {
+    for (const auto &[scene, side]: {std::pair(left, 0), std::pair(wide, 1)}) {
         bool thrown = false;
         try {
             grid_omp_soa(scene, 0.5f, side, Border::NONE);

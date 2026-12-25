@@ -73,7 +73,7 @@ inline Grid make_grid(const Boxes &boxes, const int side) {
     grid.side = side;
     grid.columns = columns;
     grid.rows = rows;
-    // The centres of two boxes that overlap are closer than the longest side of a box.
+    // In each direction, the centres of two boxes that overlap are closer than the longest side.
     grid.reach = std::min<double>(std::ceil(longest / side), std::max(columns, rows));
     grid.cells.resize(grid.columns * grid.rows);
     for (int i = 0; i < n; i++)
@@ -90,8 +90,9 @@ inline Grid make_grid(const Boxes &boxes, const int side) {
 inline std::vector<int> with_halo(const Grid &grid, const int cell) {
     const int row = cell / grid.columns;
     const int column = cell % grid.columns;
-    const int last_row = std::min(grid.rows - 1, row + grid.reach);
-    const int last_column = std::min(grid.columns - 1, column + grid.reach);
+    // Written so that no sum can be too large for an int.
+    const int last_row = row + std::min(grid.reach, grid.rows - 1 - row);
+    const int last_column = column + std::min(grid.reach, grid.columns - 1 - column);
     std::vector<int> group;
     for (int r = std::max(0, row - grid.reach); r <= last_row; r++) {
         for (int c = std::max(0, column - grid.reach); c <= last_column; c++) {
