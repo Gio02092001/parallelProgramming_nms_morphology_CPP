@@ -192,10 +192,10 @@ def main():
     """
     parser = argparse.ArgumentParser(description="Profile the sequential greedy NMS.")
     parser.add_argument("csv", type=Path, help="output file, replaced if it exists")
-    parser.add_argument("--boxes", type=int, nargs="+", default=[1000, 10000, 100000],
+    parser.add_argument("--boxes", type=int, nargs="+", default=[100, 1000, 10000, 100000],
                         help="sizes of the scenes")
     parser.add_argument("--reps", type=int, default=50,
-                        help="runs for gperftools, about 1 or 2 seconds each")
+                        help="runs for gperftools, about 1 to 8 seconds each")
     options = parser.parse_args()
     if min(options.boxes) < 1 or options.reps < 1:
         parser.error("--boxes and --reps must be at least 1")
