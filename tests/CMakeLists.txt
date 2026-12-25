@@ -67,6 +67,11 @@ pp_add_test(test_greedy_omp)
 # If the threads find different kept boxes, they can wait for each other forever.
 set_tests_properties(test_greedy_omp PROPERTIES TIMEOUT 120)
 
+add_executable(test_greedy_blocks test_greedy_blocks.cpp)
+target_link_libraries(test_greedy_blocks PRIVATE pp_flags)
+pp_add_test(test_greedy_blocks)
+set_tests_properties(test_greedy_blocks PROPERTIES TIMEOUT 120) # as for test_greedy_omp
+
 add_executable(test_soft test_soft.cpp)
 target_link_libraries(test_soft PRIVATE pp_flags)
 pp_add_test(test_soft)
