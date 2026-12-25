@@ -30,8 +30,9 @@ inline double cpu_time() {
 
 /// Runs a computation once and measures it.
 /// @tparam Function type of run, deduced by the compiler
-/// @param run function without arguments that does the computation. Input, output and allocations
-///        must stay outside it. Its result must be used later, or the compiler can remove the
+/// @param run function without arguments that does the computation. Reading, writing and creating
+///        the input data must stay outside it; the temporary memory of the algorithm is part of
+///        the computation. Its result must be used later, or the compiler can remove the
 ///        computation
 /// @return wall and CPU time of the run
 template <typename Function>
