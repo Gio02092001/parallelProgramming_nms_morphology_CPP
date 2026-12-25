@@ -23,7 +23,7 @@ void check_kept(const std::vector<ScoredBox> &kept, const std::vector<ScoredBox>
 /// @param expected kept boxes with their new scores
 void check_soft(const std::vector<Box> &boxes, const SoftOptions &options,
                 const std::vector<ScoredBox> &expected) {
-    check_kept(soft_seq_soa(boxes, options), expected);
+    check_kept(soft_seq_soa(to_soa(boxes), options), expected);
 }
 
 /// Runs Matrix NMS and checks its result.
@@ -32,7 +32,7 @@ void check_soft(const std::vector<Box> &boxes, const SoftOptions &options,
 /// @param expected kept boxes with their new scores
 void check_matrix(const std::vector<Box> &boxes, const SoftOptions &options,
                   const std::vector<ScoredBox> &expected) {
-    check_kept(matrix_seq_soa(boxes, options), expected);
+    check_kept(matrix_seq_soa(to_soa(boxes), options), expected);
 }
 
 /// Checks Soft-NMS and Matrix NMS, with both kinds of decay, on examples computed by hand.

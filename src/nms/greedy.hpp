@@ -33,15 +33,15 @@ inline std::vector<int> greedy_seq_aos(const std::vector<Box> &boxes, const floa
     return kept;
 }
 
-/// Runs the same algorithm as greedy_seq_aos, with the boxes as a structure of arrays (SoA) in
-/// the hot loop. The result is the same.
+/// Runs the same algorithm as greedy_seq_aos, with the boxes as a structure of arrays (SoA). The
+/// result is the same.
 /// @param boxes the boxes, in any order; no score may be NaN
 /// @param threshold largest IoU allowed between two kept boxes, from 0 to 1
 /// @return positions in the input of the kept boxes, from the highest score to the lowest
 /// @throws std::bad_alloc if there is not enough memory
-inline std::vector<int> greedy_seq_soa(const std::vector<Box> &boxes, const float threshold) {
-    const std::vector<int> order = order_by_score(boxes);
-    const Boxes sorted = to_soa(arrange(boxes, order));
+inline std::vector<int> greedy_seq_soa(const Boxes &boxes, const float threshold) {
+    const std::vector<int> order = order_by_score(boxes.score);
+    const Boxes sorted = arrange(boxes, order);
     const int n = order.size();
 
     std::vector<unsigned char> suppressed(n, 0); // 1 if a kept box overlaps this one too much

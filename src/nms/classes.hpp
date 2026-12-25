@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <vector>
 
-#include "nms/box.hpp"
+#include "nms/boxes.hpp"
 #include "nms/greedy.hpp"
 #include "nms/order.hpp"
 
@@ -13,11 +13,11 @@
 /// @return one list per class, from 0 to the highest one: the positions of its boxes in the
 ///         input, in increasing order. The list of a class without boxes is empty
 /// @throws std::bad_alloc if there is not enough memory
-inline std::vector<std::vector<int>> group_by_class(const std::vector<Box> &boxes) {
+inline std::vector<std::vector<int>> group_by_class(const Boxes &boxes) {
     std::vector<std::vector<int>> groups;
-    const int n = boxes.size();
+    const int n = boxes.label.size();
     for (int i = 0; i < n; i++) {
-        const std::size_t label = boxes[i].label;
+        const std::size_t label = boxes.label[i];
         if (label >= groups.size())
             groups.resize(label + 1);
         groups[label].push_back(i);
@@ -32,8 +32,7 @@ inline std::vector<std::vector<int>> group_by_class(const std::vector<Box> &boxe
 /// @return positions in the input of the kept boxes of all the classes, from the highest score
 ///         to the lowest
 /// @throws std::bad_alloc if there is not enough memory
-inline std::vector<int> greedy_class_seq_soa(const std::vector<Box> &boxes,
-                                             const float threshold) {
+inline std::vector<int> greedy_class_seq_soa(const Boxes &boxes, const float threshold) {
     std::vector<int> kept;
     for (const std::vector<int> &group: group_by_class(boxes)) {
         // Positions in the group become positions in the input.
@@ -44,5 +43,5 @@ inline std::vector<int> greedy_class_seq_soa(const std::vector<Box> &boxes,
     // The boxes are now in the order of the classes. With increasing positions, order_by_score
     // gives equal scores the same order as in the other versions.
     std::sort(kept.begin(), kept.end());
-    return arrange(kept, order_by_score(arrange(boxes, kept)));
+    return arrange(kept, order_by_score(arrange(boxes.score, kept)));
 }

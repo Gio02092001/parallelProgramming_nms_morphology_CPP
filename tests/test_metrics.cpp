@@ -99,7 +99,7 @@ int main() {
     const Scene scene = make_scene({});
     const Quality perfect = measure_quality({scene.objects}, {scene.objects});
     CHECK(perfect.precision == 1.0 && perfect.recall == 1.0 && close(perfect.ap, 1.0));
-    const std::vector<Box> kept = arrange(scene.boxes, greedy_seq_soa(scene.boxes, 0.5f));
+    const std::vector<Box> kept = arrange(scene.boxes, greedy_seq_soa(to_soa(scene.boxes), 0.5f));
     CHECK(measure_quality({kept}, {scene.objects}).precision >
           measure_quality({scene.boxes}, {scene.objects}).precision);
 

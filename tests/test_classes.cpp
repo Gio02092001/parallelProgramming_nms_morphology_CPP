@@ -42,27 +42,29 @@ int main() {
         {50, 0, 60, 10, 0.6f, 0},  // 4: kept, far from 1
         {0, 0, 10, 10, 0.95f, 3},  // 5: kept, highest score
     };
-    CHECK((group_by_class(boxes) == std::vector<std::vector<int>>{{1, 2, 4}, {}, {0, 3}, {5}}));
-    CHECK((greedy_class_seq_soa(boxes, 0.5f) == std::vector<int>{5, 1, 0, 4}));
+    const Boxes soa = to_soa(boxes);
+    CHECK((group_by_class(soa) == std::vector<std::vector<int>>{{1, 2, 4}, {}, {0, 3}, {5}}));
+    CHECK((greedy_class_seq_soa(soa, 0.5f) == std::vector<int>{5, 1, 0, 4}));
     // Class-agnostic NMS keeps one box for each place.
-    CHECK((greedy_seq_soa(boxes, 0.5f) == std::vector<int>{5, 4}));
+    CHECK((greedy_seq_soa(soa, 0.5f) == std::vector<int>{5, 4}));
 
-    CHECK(group_by_class({}).empty());
-    CHECK(greedy_class_seq_soa({}, 0.5f).empty());
+    CHECK(group_by_class(to_soa({})).empty());
+    CHECK(greedy_class_seq_soa(to_soa({}), 0.5f).empty());
 
     for (const float threshold: {0.3f, 0.5f, 0.7f}) {
         // With one class the two modes are the same.
-        const std::vector<Box> one_class = random_boxes(500, 1, 1);
+        const Boxes one_class = to_soa(random_boxes(500, 1, 1));
         CHECK(greedy_class_seq_soa(one_class, threshold) == greedy_seq_soa(one_class, threshold));
 
         // If every class is moved to a place of its own, boxes of different classes never
         // overlap, so class-agnostic NMS must give the class-specific result.
-        const std::vector<Box> mixed = random_boxes(2000, 80, 2);
-        std::vector<Box> apart = mixed;
-        for (Box &box: apart) {
+        std::vector<Box> scene = random_boxes(2000, 80, 2);
+        const Boxes mixed = to_soa(scene);
+        for (Box &box: scene) {
             box.x1 += 1000.0f * box.label;
             box.x2 += 1000.0f * box.label;
         }
+        const Boxes apart = to_soa(scene);
         CHECK(greedy_class_seq_soa(mixed, threshold) == greedy_seq_soa(apart, threshold));
         CHECK(greedy_class_seq_soa(mixed, threshold) != greedy_seq_soa(mixed, threshold));
     }

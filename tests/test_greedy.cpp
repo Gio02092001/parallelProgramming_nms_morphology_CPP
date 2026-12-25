@@ -11,7 +11,7 @@
 void check_greedy(const std::vector<Box> &boxes, const float threshold,
                   const std::vector<int> &expected) {
     CHECK(greedy_seq_aos(boxes, threshold) == expected);
-    CHECK(greedy_seq_soa(boxes, threshold) == expected);
+    CHECK(greedy_seq_soa(to_soa(boxes), threshold) == expected);
 }
 
 /// Creates boxes with random position, size and score. The scores are multiples of 1/16, so
@@ -64,7 +64,7 @@ int main() {
     for (const int n: {2, 7, 8, 9, 100, 1000}) {
         for (const float threshold: {0.3f, 0.5f, 0.7f}) {
             const std::vector<Box> scene = random_boxes(n, n);
-            CHECK(greedy_seq_soa(scene, threshold) == greedy_seq_aos(scene, threshold));
+            CHECK(greedy_seq_soa(to_soa(scene), threshold) == greedy_seq_aos(scene, threshold));
         }
     }
     // The comparison means something only if some boxes are kept and many are suppressed.

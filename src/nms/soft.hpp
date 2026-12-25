@@ -61,14 +61,13 @@ inline int index_of_best(const AlignedVector<float> &score, const std::vector<in
 /// @param options kind of decay, its parameter and the minimum score
 /// @return the kept boxes with their new scores, from the highest to the lowest
 /// @throws std::bad_alloc if there is not enough memory
-inline std::vector<ScoredBox> soft_seq_soa(const std::vector<Box> &boxes,
-                                           const SoftOptions &options) {
-    Boxes left = to_soa(boxes); // the first n boxes are still to be visited
-    std::vector<int> position(boxes.size());
+inline std::vector<ScoredBox> soft_seq_soa(const Boxes &boxes, const SoftOptions &options) {
+    Boxes left = boxes; // a copy: the first n boxes are still to be visited
+    std::vector<int> position(boxes.score.size());
     std::iota(position.begin(), position.end(), 0); // 0, 1, 2, ...
 
     std::vector<ScoredBox> kept;
-    for (int n = boxes.size(); n > 0; n--) {
+    for (int n = boxes.score.size(); n > 0; n--) {
         const int best = index_of_best(left.score, position, n);
         const Box current = box_at(left, best);
         // Scores never grow, so all the boxes that are left are below the minimum too.
@@ -97,12 +96,11 @@ inline std::vector<ScoredBox> soft_seq_soa(const std::vector<Box> &boxes,
 ///        linear decay applies to any overlap
 /// @return the kept boxes with their new scores, from the highest to the lowest
 /// @throws std::bad_alloc if there is not enough memory
-inline std::vector<ScoredBox> matrix_seq_soa(const std::vector<Box> &boxes,
-                                             const SoftOptions &options) {
+inline std::vector<ScoredBox> matrix_seq_soa(const Boxes &boxes, const SoftOptions &options) {
     SoftOptions any_overlap = options;
     any_overlap.threshold = 0.0f;
-    const std::vector<int> order = order_by_score(boxes);
-    const Boxes sorted = to_soa(arrange(boxes, order));
+    const std::vector<int> order = order_by_score(boxes.score);
+    const Boxes sorted = arrange(boxes, order);
     const int n = order.size();
 
     // For each box, the factor of its largest IoU with a better box: 1 if it overlaps none.
@@ -115,7 +113,7 @@ inline std::vector<ScoredBox> matrix_seq_soa(const std::vector<Box> &boxes,
         own_factor[i] = decay_factor(largest, any_overlap);
     }
 
-    std::vector<Box> decayed = boxes;
+    AlignedVector<float> decayed = boxes.score; // the new scores, in the order of the input
     for (int j = 0; j < n; j++) {
         const Box current = box_at(sorted, j);
         float factor = 1.0f;
@@ -126,15 +124,15 @@ inline std::vector<ScoredBox> matrix_seq_soa(const std::vector<Box> &boxes,
                 factor = std::min(factor, decay_factor(overlap, any_overlap) / own_factor[i]);
             }
         }
-        decayed[order[j]].score *= factor;
+        decayed[order[j]] *= factor;
     }
 
     // The new scores can change the order.
     std::vector<ScoredBox> kept;
     for (const int position: order_by_score(decayed)) {
-        if (decayed[position].score < options.min_score)
+        if (decayed[position] < options.min_score)
             break;
-        kept.push_back({position, decayed[position].score});
+        kept.push_back({position, decayed[position]});
     }
     return kept;
 }
