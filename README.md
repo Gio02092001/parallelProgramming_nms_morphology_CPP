@@ -38,6 +38,7 @@ bash scripts/run_sanitizers.sh     # ThreadSanitizer, AddressSanitizer, Undefine
 bash scripts/vec_report.sh clang   # vectorized loops; fails if vec has none or novec has any
 bash scripts/sysinfo.sh            # machine, caches, compilers and OpenMP runtimes
 build-clang-vec/bench/clock_check  # which clock omp_get_wtime reads with this compiler
+build-clang-vec/bench/task_nowait nowait 4 8  # crashes in some of the runs with libomp 18
 ```
 
 Each sanitizer build also runs a small program with a deliberate bug. The build
@@ -73,6 +74,30 @@ Use an idle machine that is connected to mains power.
 `--n` (elements of an array) for `stream`, `--loops` for `barrier` and `--increments`
 for `false_sharing`.
 
+## NMS programs
+
+The input of the NMS programs is synthetic: scenes of boxes with known objects. The same
+options and seed always give the same boxes, so the scenes are not stored in the repository.
+
+| Program | What it does | Official data |
+|---|---|---|
+| `bench/make_scenes` | writes the boxes and the real objects of the scenes to CSV files | |
+| `bench/nms_bench` | time of sequential greedy NMS, with the boxes as AoS and as SoA | `results/X4.csv` |
+| `bench/nms_blocks` | time of parallel greedy NMS on blocks of the sorted list, for each block size and number of threads | `results/X9.csv` |
+| `scripts/run_nms_seq.sh` | runs `nms_bench` with 100, 1000, 10 000 and 100 000 boxes | `results/X4.csv` |
+| `scripts/profile_nms.py` | share of time and instructions of each phase of sequential NMS | `results/X3.csv` |
+| `scripts/plot_nms_blocks.py` | table and plot of the times of `nms_blocks` | `results/plots/nms_blocks.pdf` |
+
+```bash
+build-clang-vec/bench/make_scenes --boxes 1000 --out /tmp/scene      # /tmp/scene_boxes.csv, /tmp/scene_objects.csv
+build-clang-vec/bench/nms_bench --boxes 1000 --batch 1000 --reps 6   # only prints the times
+bash scripts/run_nms_seq.sh /tmp/x4.csv 100                          # short trial; without 100 about half an hour
+python3 scripts/profile_nms.py /tmp/x3.csv --boxes 1000 --reps 1     # needs gperftools and valgrind
+```
+
+`--batch` is the number of scenes in a measured run: small scenes need many of them to last
+long enough. Both benchmarks compare the kept boxes of their versions and stop if they differ.
+
 ## Common tools
 
 The headers of `src/common` are the tools for the measurements.
@@ -99,7 +124,7 @@ Planned layout: a folder appears in the repository with its first file.
 | `src/nms` | Non-Maximum Suppression |
 | `src/morph` | mathematical morphology |
 | `tests` | tests of the common tools; correctness tests against the sequential versions |
-| `bench` | benchmark programs, and the check of the OpenMP clock |
+| `bench` | benchmark programs, scene generator, checks of the OpenMP clock and tasks |
 | `scripts` | build, data, experiment and plot scripts |
 | `data` | generated input data; `data/raw` holds downloaded datasets and is not tracked |
 | `results` | measurements (CSV) and plots |
