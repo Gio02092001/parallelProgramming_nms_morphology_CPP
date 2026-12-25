@@ -4,6 +4,7 @@
 #include <stdexcept>
 #include <vector>
 
+#include "common/timer.hpp"
 #include "nms/box.hpp"
 #include "nms/boxes.hpp"
 #include "nms/order.hpp"
@@ -64,11 +65,13 @@ inline std::vector<int> greedy_omp_soa(const Boxes &boxes, const float threshold
 /// @param boxes the boxes, in any order; no score may be NaN
 /// @param threshold largest IoU allowed between two kept boxes, from 0 to 1
 /// @param block number of boxes in a block; the last block can have fewer
+/// @param serial_s if given, the time spent in the part done by one thread is added here, in
+///        seconds. It does not include the sorting and the waits of the other threads
 /// @return positions in the input of the kept boxes, from the highest score to the lowest
 /// @throws std::invalid_argument if block is not positive
 /// @throws std::bad_alloc if there is not enough memory
 inline std::vector<int> greedy_blocks_omp_soa(const Boxes &boxes, const float threshold,
-                                              const int block) {
+                                              const int block, double* const serial_s = nullptr) {
     if (block < 1) throw std::invalid_argument("the block size must be positive");
     const std::vector<int> order = order_by_score(boxes.score);
     Boxes sorted = arrange(boxes, order);
@@ -78,7 +81,7 @@ inline std::vector<int> greedy_blocks_omp_soa(const Boxes &boxes, const float th
     // All the memory is allocated here, because an exception must not leave a parallel region.
     std::vector<int> kept(n);
     int kept_count = 0;
-#pragma omp parallel default(none) shared(order, sorted, suppressed, kept, kept_count, n, threshold, block)
+#pragma omp parallel default(none) shared(order, sorted, suppressed, kept, kept_count, n, threshold, block, serial_s)
     {
         // Each thread has its own pointers, as in greedy_omp_soa.
         const float* x1 = sorted.x1.data();
@@ -108,19 +111,24 @@ inline std::vector<int> greedy_blocks_omp_soa(const Boxes &boxes, const float th
             // The boxes of a block depend on each other, so one thread visits them in order. The
             // other threads wait at the end of single: the next block needs all the kept boxes.
 #pragma omp single
-            for (int i = begin; i < end; i++) {
-                if (flags[i])
-                    continue;
-                const Box current = box_at(sorted, i);
-                for (int j = i + 1; j < end; j++) {
-                    const Box other = {x1[j], y1[j], x2[j], y2[j], 0.0f};
-                    flags[j] |= iou(current, other) > threshold;
+            {
+                const double start = serial_s != nullptr ? wall_time() : 0.0;
+                for (int i = begin; i < end; i++) {
+                    if (flags[i])
+                        continue;
+                    const Box current = box_at(sorted, i);
+                    for (int j = i + 1; j < end; j++) {
+                        const Box other = {x1[j], y1[j], x2[j], y2[j], 0.0f};
+                        flags[j] |= iou(current, other) > threshold;
+                    }
+                    kept[kept_count] = order[i];
+                    // Kept boxes move to the start of the arrays, so the next blocks read them one
+                    // after the other. This replaces only boxes already visited: kept_count <= i.
+                    copy_box(sorted, i, kept_count);
+                    kept_count++;
                 }
-                kept[kept_count] = order[i];
-                // Kept boxes move to the start of the arrays, so the next blocks read them one
-                // after the other. This replaces only boxes already visited: kept_count <= i.
-                copy_box(sorted, i, kept_count);
-                kept_count++;
+                if (serial_s != nullptr)
+                    *serial_s += wall_time() - start;
             }
             begin = end;
         }

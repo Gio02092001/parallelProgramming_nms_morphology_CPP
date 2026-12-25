@@ -2,6 +2,8 @@
 #include <stdexcept>
 #include <vector>
 
+#include "common/omp_setup.hpp"
+#include "common/timer.hpp"
 #include "exact.hpp"
 #include "nms/greedy_omp.hpp"
 
@@ -27,10 +29,25 @@ void test_empty_blocks() {
     CHECK(rejected);
 }
 
+/// Checks the time of the sequential part: asking for it does not change the result, and it is
+/// added to the value already there.
+void test_serial_time() {
+    const Boxes scene = exact_scenes().back();
+    set_threads(4);
+    double serial_s = 100.0;
+    const double start = wall_time();
+    const std::vector<int> kept = greedy_blocks_omp_soa(scene, 0.5f, 64, &serial_s);
+    const double elapsed = wall_time() - start;
+    CHECK(kept == greedy_seq_soa(scene, 0.5f));
+    CHECK(serial_s > 100.0);
+    CHECK(serial_s - 100.0 < elapsed);
+}
+
 /// Checks the parallel version of greedy NMS with blocks.
 /// @return 0 if all checks passed, 1 otherwise
 int main() {
     test_blocks();
     test_empty_blocks();
+    test_serial_time();
     return check_status();
 }
