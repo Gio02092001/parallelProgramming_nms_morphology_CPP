@@ -93,17 +93,26 @@ long long run_batch(const Variant &variant, const std::vector<Input> &inputs, co
     return kept;
 }
 
-/// Checks that all the versions keep the same boxes, in the same order, as the first one.
-/// @param inputs the scenes
+/// Checks that all the versions keep the same boxes, in the same order, as the first one. Each
+/// version runs once on each scene, so a profile of the program compares equal work.
+/// @param inputs the different scenes
+/// @param batch number of scenes in a measured run
+/// @return number of boxes that each version must keep in the whole batch
 /// @throws std::runtime_error if a result is different
-void check_results(const std::vector<Input> &inputs) {
-    for (const Input &input: inputs) {
-        const std::vector<int> expected = VARIANTS[0].nms(input, THRESHOLD);
-        for (const Variant &variant: VARIANTS) {
-            if (variant.nms(input, THRESHOLD) != expected)
-                throw std::runtime_error(std::string(variant.name) + ": wrong boxes");
+long long check_results(const std::vector<Input> &inputs, const int batch) {
+    const int scenes = inputs.size();
+    long long kept = 0;
+    for (int s = 0; s < scenes; s++) {
+        const std::vector<int> expected = VARIANTS[0].nms(inputs[s], THRESHOLD);
+        for (int v = 1; v < VARIANT_COUNT; v++) {
+            if (VARIANTS[v].nms(inputs[s], THRESHOLD) != expected)
+                throw std::runtime_error(std::string(VARIANTS[v].name) + ": wrong boxes");
         }
+        // The scenes are repeated in turn: the first ones can have one run more than the others.
+        const int runs = batch / scenes + (s < batch % scenes ? 1 : 0);
+        kept += expected.size() * runs;
     }
+    return kept;
 }
 
 /// Measures all the versions on the same scenes, writes the CSV file if one is given and prints
@@ -124,8 +133,7 @@ void run(const int argc, char** argv) {
     std::optional<CsvWriter> csv = open_csv(options.text("csv"));
 
     const std::vector<Input> inputs = make_inputs(scene_options, batch);
-    check_results(inputs);
-    const long long expected_kept = run_batch(VARIANTS[0], inputs, batch);
+    const long long expected_kept = check_results(inputs, batch);
     const double kept_per_scene = static_cast<double>(expected_kept) / batch;
 
     std::map<std::string, std::vector<double>> times; // the key is the name of the version
