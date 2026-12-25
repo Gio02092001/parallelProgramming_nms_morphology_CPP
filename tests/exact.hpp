@@ -13,7 +13,11 @@
 /// 1000 boxes. There are sizes around 8 too, because SIMD handles 8 boxes at a time.
 /// @return the scenes
 inline std::vector<Boxes> exact_scenes() {
-    std::vector<Boxes> scenes = {Boxes()};
+    // In the second scene box 1 has an IoU of 50 / 100 with box 0: with the threshold 0.5 it is
+    // kept. Box 2 is identical to box 0 and is suppressed.
+    const std::vector<Box> limits = {
+        {0, 0, 10, 10, 0.9f}, {0, 0, 5, 10, 0.8f}, {0, 0, 10, 10, 0.9f}};
+    std::vector<Boxes> scenes = {Boxes(), to_soa(limits)};
     for (const int n: {1, 2, 3, 7, 8, 9, 100, 1000}) {
         SceneOptions options;
         options.boxes = n;
