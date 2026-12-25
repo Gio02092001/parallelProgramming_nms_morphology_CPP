@@ -58,6 +58,11 @@ pp_add_run(nms_strategies_x7_smoke nms_strategies
 pp_add_run(nms_strategies_x8_smoke nms_strategies
     --exp X8 --boxes 1000 --images 2 --reps 1)
 
+add_executable(nms_locks nms_locks.cpp)
+target_link_libraries(nms_locks PRIVATE pp_flags)
+# A short run: the program fails if a version puts a box in a wrong cell.
+pp_add_run(nms_locks_smoke nms_locks --boxes 1000 --batch 20 --max-threads 4 --reps 1)
+
 # Not a test: it prints which clock omp_get_wtime reads with this compiler.
 add_executable(clock_check clock_check.cpp)
 target_link_libraries(clock_check PRIVATE pp_flags)
