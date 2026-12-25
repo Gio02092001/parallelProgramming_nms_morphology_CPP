@@ -20,6 +20,11 @@ target_link_libraries(make_scenes PRIVATE pp_flags)
 # A small run: the program fails if it cannot write the files.
 pp_add_run(make_scenes_smoke make_scenes --boxes 100 --images 2 --out smoke_scene)
 
+add_executable(nms_bench nms_bench.cpp)
+target_link_libraries(nms_bench PRIVATE pp_flags)
+# A short run: the program fails if two versions keep different boxes.
+pp_add_run(nms_bench_smoke nms_bench --boxes 100 --batch 3 --reps 1)
+
 # Not a test: it prints which clock omp_get_wtime reads with this compiler.
 add_executable(clock_check clock_check.cpp)
 target_link_libraries(clock_check PRIVATE pp_flags)
