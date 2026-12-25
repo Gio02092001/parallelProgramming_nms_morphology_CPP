@@ -88,6 +88,8 @@ options and seed always give the same boxes, so the scenes are not stored in the
 | `scripts/profile_nms.py` | share of time and instructions of each phase of sequential NMS | `results/X3.csv` |
 | `bench/nms_locks` | time to put the boxes in the cells of a grid with one lock, with one lock for each cell and without locks, and wait of the threads | `results/X11.csv` |
 | `bench/nms_matrix` | time of parallel greedy NMS with a suppression matrix, read by rows and by columns | `results/X13.csv` |
+| `bench/nms_quality` | how much the result of the relaxed versions differs from the sequential one, and their precision, recall and AP | `results/X14.csv` |
+| `bench/nms_relaxed` | time of the versions measured by `nms_quality`, with 1 and 4 threads | `results/X5.csv` |
 | `bench/nms_speedup` | speedup of the exact parallel versions over the sequential one, for each number of threads | `results/X5.csv` |
 | `bench/nms_strategies` | speedup and load imbalance when the threads share the inner loop, the classes or the images (`--exp X7`), and with each schedule (`--exp X8`) | `results/X7.csv`, `results/X8.csv` |
 | `bench/sync_cost` | time of one shared update with `reduction`, `atomic` and `critical` | `results/X10.csv` |
@@ -103,7 +105,7 @@ python3 scripts/profile_nms.py /tmp/x3.csv --boxes 1000 --reps 1     # needs gpe
 `--batch` is the number of scenes in a measured run: small scenes need many of them to last
 long enough. `nms_strategies` has `--images` and `--passes` instead: it elaborates the same images
 many times. In `sync_cost` `--batch` is the number of times that the loop is repeated, 100 times more with
-`reduction`. Every benchmark checks its results and stops if one is wrong.
+`reduction`. Every benchmark that measures times checks its results and stops if one is wrong.
 
 ## Common tools
 

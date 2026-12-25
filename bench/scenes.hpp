@@ -5,6 +5,7 @@
 
 #include "nms/boxes.hpp"
 #include "nms/scene.hpp"
+#include "nms/soft.hpp"
 
 // Boxes in all the different scenes of a batch, as in nms_bench.cpp.
 constexpr int DIFFERENT_BOXES = 100000;
@@ -30,4 +31,17 @@ inline std::vector<Boxes> make_scenes(SceneOptions scene_options, const int coun
         scene_options.seed++;
     }
     return scenes;
+}
+
+/// Takes only the positions from the result of Soft-NMS, so that all the versions have the same
+/// type of result.
+/// @param boxes the boxes kept by Soft-NMS
+/// @return their positions in the input, in the same order
+/// @throws std::bad_alloc if there is not enough memory
+inline std::vector<int> positions_of(const std::vector<ScoredBox> &boxes) {
+    std::vector<int> positions;
+    positions.reserve(boxes.size());
+    for (const ScoredBox &box: boxes)
+        positions.push_back(box.position);
+    return positions;
 }

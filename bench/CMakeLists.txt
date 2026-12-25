@@ -63,6 +63,20 @@ target_link_libraries(nms_locks PRIVATE pp_flags)
 # A short run: the program fails if a version puts a box in a wrong cell.
 pp_add_run(nms_locks_smoke nms_locks --boxes 1000 --batch 20 --max-threads 4 --reps 1)
 
+add_executable(nms_quality nms_quality.cpp)
+target_link_libraries(nms_quality PRIVATE pp_flags)
+# A short run of all the versions. It only shows that the program works: the versions and the
+# metrics have their own tests.
+pp_add_run(nms_quality_smoke nms_quality --boxes 1000 --images 2 --reps 2)
+
+add_executable(nms_relaxed nms_relaxed.cpp)
+target_link_libraries(nms_relaxed PRIVATE pp_flags)
+# A short run of each group: the program fails if a version gives a wrong result.
+foreach(group optimistic grid matrix_nms)
+    pp_add_run(nms_relaxed_${group}_smoke nms_relaxed
+        --group ${group} --boxes 1000 --batch 2 --threads 2 --reps 1)
+endforeach()
+
 # Not a test: it prints which clock omp_get_wtime reads with this compiler.
 add_executable(clock_check clock_check.cpp)
 target_link_libraries(clock_check PRIVATE pp_flags)

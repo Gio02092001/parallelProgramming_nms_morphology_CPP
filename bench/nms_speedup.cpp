@@ -51,19 +51,6 @@ struct Configuration {
     std::vector<double> wall_s; // one value for each measured run
 };
 
-/// Takes only the positions from the result of Soft-NMS, so that all the versions have the same
-/// type of result.
-/// @param boxes the boxes kept by Soft-NMS
-/// @return their positions in the input, in the same order
-/// @throws std::bad_alloc if there is not enough memory
-std::vector<int> positions_of(const std::vector<ScoredBox> &boxes) {
-    std::vector<int> positions;
-    positions.reserve(boxes.size());
-    for (const ScoredBox &box: boxes)
-        positions.push_back(box.position);
-    return positions;
-}
-
 /// Lists the versions of a group.
 /// @param name name of the group: inner, blocks, matrix or soft
 /// @return the versions and their schedule
