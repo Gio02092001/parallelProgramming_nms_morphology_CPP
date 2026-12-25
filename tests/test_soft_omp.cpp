@@ -26,12 +26,13 @@ bool same_boxes(const std::vector<ScoredBox> &a, const std::vector<ScoredBox> &b
 /// @return 0 if all checks passed, 1 otherwise
 int main() {
     // The threshold, sigma and the minimum differ from each other and from the default ones. With
-    // the high minimum the algorithm stops while many boxes are left.
+    // the high minimum the algorithm stops while many boxes are left. Some scores are equal to it,
+    // because they are in sixteenths: these boxes stay.
     std::vector<SoftOptions> cases(3);
     cases[0].decay = Decay::LINEAR;
     cases[0].threshold = 0.3f;
     cases[1].sigma = 0.25f;
-    cases[2].min_score = 0.4f;
+    cases[2].min_score = 0.75f;
 
     const std::vector<Boxes> scenes = exact_scenes();
     for (int threads = 1; threads <= 8; threads++) {
