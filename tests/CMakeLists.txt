@@ -84,6 +84,14 @@ add_executable(test_classes test_classes.cpp)
 target_link_libraries(test_classes PRIVATE pp_flags)
 pp_add_test(test_classes)
 
+add_executable(test_classes_omp test_classes_omp.cpp)
+target_link_libraries(test_classes_omp PRIVATE pp_flags)
+pp_add_test(test_classes_omp)
+
+add_executable(test_images_omp test_images_omp.cpp)
+target_link_libraries(test_images_omp PRIVATE pp_flags)
+pp_add_test(test_images_omp)
+
 add_executable(test_scene test_scene.cpp)
 target_link_libraries(test_scene PRIVATE pp_flags)
 pp_add_test(test_scene)

@@ -31,13 +31,15 @@ inline std::vector<Boxes> exact_scenes() {
     return scenes;
 }
 
-/// Checks that a parallel version of NMS keeps the same boxes as greedy_seq_soa, in the same
+/// Checks that a parallel version of NMS keeps the same boxes as a sequential one, in the same
 /// order, with 1 to 8 threads, every kind of schedule and three thresholds.
 /// @tparam Nms type of nms, deduced by the compiler
 /// @param nms the version to check: it takes the boxes and the threshold, and returns the
 ///        positions of the kept boxes
+/// @param reference the sequential version, with the same parameters
 template <typename Nms>
-void check_exact(const Nms &nms) {
+void check_exact(const Nms &nms,
+                 std::vector<int> (*reference)(const Boxes &, float) = greedy_seq_soa) {
     const std::vector<Boxes> scenes = exact_scenes();
     for (int threads = 1; threads <= 8; threads++) {
         CHECK(set_threads(threads) == threads);
@@ -46,7 +48,7 @@ void check_exact(const Nms &nms) {
             set_schedule(parse_schedule(schedule));
             for (const Boxes &scene: scenes) {
                 for (const float threshold: {0.3f, 0.5f, 0.7f}) {
-                    const bool same = nms(scene, threshold) == greedy_seq_soa(scene, threshold);
+                    const bool same = nms(scene, threshold) == reference(scene, threshold);
                     CHECK(same);
                     if (!same) {
                         std::cerr << scene.score.size() << " boxes, threshold " << threshold
