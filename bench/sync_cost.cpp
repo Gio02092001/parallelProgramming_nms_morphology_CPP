@@ -3,7 +3,10 @@
 // is the one of Soft-NMS. The search has no atomic version, because atomic protects one simple
 // update of one number, while here the score and the position must change together.
 // Usage: sync_cost [--boxes N] [--batch B] [--reps R] [--max-threads P] [--seed S] [--csv FILE]
-// One measured run repeats the same loop B times. Without --csv the times are only printed.
+// One measured run repeats the same loop B times, or 100 * B times with reduction, which is much
+// faster. The result is the time of one update. Without --csv the times are only printed.
+// Each thread has its own copy of the pointer to the scores, so that in the loop the threads share
+// only the variable to update.
 
 #include <cstdio>
 #include <exception>
@@ -32,7 +35,7 @@ constexpr float MIN_SCORE = 0.5f;
 /// @return number of boxes with a score of at least MIN_SCORE
 int count_reduction(const float* score, const int n) {
     int count = 0;
-#pragma omp parallel for default(none) shared(score, n) schedule(static) reduction(+ : count)
+#pragma omp parallel for default(none) firstprivate(score, n) schedule(static) reduction(+ : count)
     for (int j = 0; j < n; j++)
         count += score[j] >= MIN_SCORE;
     return count;
@@ -45,7 +48,7 @@ int count_reduction(const float* score, const int n) {
 /// @return number of boxes with a score of at least MIN_SCORE
 int count_atomic(const float* score, const int n) {
     int count = 0;
-#pragma omp parallel for default(none) shared(score, n, count) schedule(static)
+#pragma omp parallel for default(none) firstprivate(score, n) shared(count) schedule(static)
     for (int j = 0; j < n; j++) {
 #pragma omp atomic
         count += score[j] >= MIN_SCORE;
@@ -60,7 +63,7 @@ int count_atomic(const float* score, const int n) {
 /// @return number of boxes with a score of at least MIN_SCORE
 int count_critical(const float* score, const int n) {
     int count = 0;
-#pragma omp parallel for default(none) shared(score, n, count) schedule(static)
+#pragma omp parallel for default(none) firstprivate(score, n) shared(count) schedule(static)
     for (int j = 0; j < n; j++) {
 #pragma omp critical(count_update)
         count += score[j] >= MIN_SCORE;
@@ -74,7 +77,7 @@ int count_critical(const float* score, const int n) {
 /// @return position of the box
 int best_reduction(const float* score, const int n) {
     BestBox best;
-#pragma omp parallel for default(none) shared(score, n) schedule(static) reduction(best_box : best)
+#pragma omp parallel for default(none) firstprivate(score, n) schedule(static) reduction(best_box : best)
     for (int j = 0; j < n; j++)
         best = better_of(best, {score[j], j, j});
     return best.position;
@@ -87,7 +90,7 @@ int best_reduction(const float* score, const int n) {
 /// @return position of the box
 int best_critical(const float* score, const int n) {
     BestBox best;
-#pragma omp parallel for default(none) shared(score, n, best) schedule(static)
+#pragma omp parallel for default(none) firstprivate(score, n) shared(best) schedule(static)
     for (int j = 0; j < n; j++) {
 #pragma omp critical(best_update)
         best = better_of(best, {score[j], j, j});
@@ -100,13 +103,14 @@ struct Variant {
     const char* name;
     int (*run)(const float* score, int n);
     bool counts; // true for the counter, false for the search
+    int repeat;  // the batch is multiplied by this number: a run that is too short is not precise
 };
 
-const Variant VARIANTS[] = {{"count_reduction", count_reduction, true},
-                            {"count_atomic", count_atomic, true},
-                            {"count_critical", count_critical, true},
-                            {"best_reduction", best_reduction, false},
-                            {"best_critical", best_critical, false}};
+const Variant VARIANTS[] = {{"count_reduction", count_reduction, true, 100},
+                            {"count_atomic", count_atomic, true, 1},
+                            {"count_critical", count_critical, true, 1},
+                            {"best_reduction", best_reduction, false, 100},
+                            {"best_critical", best_critical, false, 1}};
 constexpr int VARIANT_COUNT = 5;
 
 /// Runs a variant many times and checks every result.
@@ -165,21 +169,24 @@ void run(const int argc, char** argv) {
     // As in barrier.cpp: rounds outside, and the first rounds are warm-up.
     for (int round = 0; round < WARMUP_RUNS + repetitions; round++) {
         let_threads_sleep();
+        set_threads(1);
+        run_checked(VARIANTS[0], score, batch * VARIANTS[0].repeat, expected_count);
         for (int threads = 1; threads <= max_threads; threads *= 2) {
             const int actual = set_threads(threads);
             for (int i = 0; i < VARIANT_COUNT; i++) {
                 // The order changes at every round, so that no variant always runs first.
                 const Variant &variant = VARIANTS[(round + i) % VARIANT_COUNT];
                 const int expected = variant.counts ? expected_count : expected_best;
-                const RunTime time = run_checked(variant, score, batch, expected);
+                const int loops = batch * variant.repeat;
+                const RunTime time = run_checked(variant, score, loops, expected);
                 if (round < WARMUP_RUNS) continue;
-                update_times[{variant.name, actual}].push_back(time.wall_s / batch / n);
+                update_times[{variant.name, actual}].push_back(time.wall_s / loops / n);
                 if (csv) {
                     csv->write({{"exp", "X10"},
                                 {"variant", variant.name},
                                 {"problem", "nms"},
                                 {"n_or_size", std::to_string(n)},
-                                {"batch", std::to_string(batch)},
+                                {"batch", std::to_string(loops)},
                                 {"p_req", std::to_string(threads)},
                                 {"p_actual", std::to_string(actual)},
                                 {"layout", "soa"},
@@ -194,8 +201,7 @@ void run(const int argc, char** argv) {
         }
     }
 
-    std::printf("build %s, %s, %d boxes, loop repeated %d times in a run\n", BUILD_NAME,
-                COMPILER_NAME, n, batch);
+    std::printf("build %s, %s, %d boxes, batch %d\n", BUILD_NAME, COMPILER_NAME, n, batch);
     std::printf("%-15s %3s %10s %24s %6s\n", "variant", "P", "median ns", "95% CI ns", "CV %");
     for (const auto &[key, seconds]: update_times) {
         const Stats stats = summarize(seconds);
