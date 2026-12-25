@@ -18,6 +18,14 @@ void test_blocks() {
     }
 }
 
+/// Compares the version with blocks and the parallel sort with the sequential one. One size of the
+/// blocks is enough: the sort comes before the blocks and does not depend on them.
+void test_parallel_sort() {
+    check_exact([](const Boxes &boxes, const float threshold) {
+        return greedy_blocks_omp_soa(boxes, threshold, 64, nullptr, true);
+    });
+}
+
 /// Checks that blocks without boxes are refused: the algorithm would never end.
 void test_empty_blocks() {
     bool rejected = false;
@@ -47,6 +55,7 @@ void test_serial_time() {
 /// @return 0 if all checks passed, 1 otherwise
 int main() {
     test_blocks();
+    test_parallel_sort();
     test_empty_blocks();
     test_serial_time();
     return check_status();

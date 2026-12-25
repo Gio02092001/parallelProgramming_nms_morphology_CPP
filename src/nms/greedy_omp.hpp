@@ -8,6 +8,7 @@
 #include "nms/box.hpp"
 #include "nms/boxes.hpp"
 #include "nms/order.hpp"
+#include "nms/order_omp.hpp"
 
 /// Runs greedy NMS with the inner loop divided among the threads: for each kept box, they
 /// suppress together the later boxes that overlap it. The result is the same as that of
@@ -15,10 +16,13 @@
 /// set_threads and set_schedule.
 /// @param boxes the boxes, in any order; no score may be NaN
 /// @param threshold largest IoU allowed between two kept boxes, from 0 to 1
+/// @param parallel_sort true if the threads also share the sorting of the boxes
 /// @return positions in the input of the kept boxes, from the highest score to the lowest
 /// @throws std::bad_alloc if there is not enough memory
-inline std::vector<int> greedy_omp_soa(const Boxes &boxes, const float threshold) {
-    const std::vector<int> order = order_by_score(boxes.score);
+inline std::vector<int> greedy_omp_soa(const Boxes &boxes, const float threshold,
+                                       const bool parallel_sort = false) {
+    const std::vector<int> order =
+        parallel_sort ? order_by_score_omp(boxes.score) : order_by_score(boxes.score);
     const Boxes sorted = arrange(boxes, order);
     const int n = order.size();
 
@@ -67,13 +71,16 @@ inline std::vector<int> greedy_omp_soa(const Boxes &boxes, const float threshold
 /// @param block number of boxes in a block; the last block can have fewer
 /// @param serial_s if given, the time spent in the part done by one thread is added here, in
 ///        seconds. It does not include the sorting and the waits of the other threads
+/// @param parallel_sort true if the threads also share the sorting of the boxes
 /// @return positions in the input of the kept boxes, from the highest score to the lowest
 /// @throws std::invalid_argument if block is not positive
 /// @throws std::bad_alloc if there is not enough memory
 inline std::vector<int> greedy_blocks_omp_soa(const Boxes &boxes, const float threshold,
-                                              const int block, double* const serial_s = nullptr) {
+                                              const int block, double* const serial_s = nullptr,
+                                              const bool parallel_sort = false) {
     if (block < 1) throw std::invalid_argument("the block size must be positive");
-    const std::vector<int> order = order_by_score(boxes.score);
+    const std::vector<int> order =
+        parallel_sort ? order_by_score_omp(boxes.score) : order_by_score(boxes.score);
     Boxes sorted = arrange(boxes, order);
     const int n = order.size();
 
