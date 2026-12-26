@@ -1,14 +1,22 @@
-// Two experiments on how to divide the work of NMS among the threads.
+// Experiments on how to divide the work of NMS among the threads.
 // X7 compares three strategies with 1, 2, 4, ... threads: the threads share the inner loop, the
 // classes of an image or the images. Each strategy has its own sequential reference, because with
 // the classes the result is different: a box suppresses only boxes of its own class.
 // X8 compares the schedules of the loop on the classes, with 4 threads.
+// X27 measures the classes and the images on the images of a file, with 4 threads. These images
+// have few boxes, too few to share the inner loop: nms_speedup shows it with 100 and 1000 boxes.
+// X28 measures the preparation of the same images: the reading of the file and the conversion to
+// SoA, and the sequential NMS to compare them with.
 // Usage: nms_strategies [--exp X7|X8] [--boxes N] [--classes C] [--images I] [--passes B]
 //                       [--reps R] [--max-threads P] [--seed S] [--csv FILE]
-// One measured run elaborates I different images of N boxes, B times. The working time of each
-// thread gives the load imbalance: slowest thread divided by the mean, 1 if they work equally.
+//        nms_strategies --exp X27|X28 --data PREFIX [--passes B] [--reps R] [--csv FILE]
+// One measured run elaborates I different images of N boxes, or the images of PREFIX_boxes.csv, B
+// times. In X28 only NMS is repeated B times: the file is read and converted once in each run.
+// The working time of each thread gives the load imbalance: slowest thread divided by the mean, 1
+// if they work equally.
 // --max-threads is only for X7. Without --csv the times are only printed.
 
+#include <cstddef>
 #include <cstdio>
 #include <exception>
 #include <optional>
@@ -22,6 +30,9 @@
 #include "common/stats.hpp"
 #include "common/thread_times.hpp"
 #include "common/timer.hpp"
+#include "nms/box.hpp"
+#include "nms/box_file.hpp"
+#include "nms/boxes.hpp"
 #include "nms/classes.hpp"
 #include "nms/classes_omp.hpp"
 #include "nms/greedy.hpp"
@@ -32,6 +43,9 @@
 
 // Largest IoU allowed between two kept boxes.
 constexpr float THRESHOLD = 0.5f;
+
+// Threads of the experiments with a fixed number of them: one for each physical core.
+constexpr int REFERENCE_THREADS = 4;
 
 // The kept boxes of each image.
 using Results = std::vector<std::vector<int>>;
@@ -155,11 +169,23 @@ std::vector<Configuration> make_strategies(const int max_threads) {
     return configurations;
 }
 
-/// Lists the configurations of X8: the sequential reference, then all the schedules with 4
-/// threads, the number of physical cores.
+/// Lists the configurations of X27: the two sequential references, then the classes and the images
+/// with REFERENCE_THREADS threads.
+/// @return the configurations, not measured yet
+std::vector<Configuration> make_real() {
+    const Schedule equal_parts = {"static", 0};
+    const Schedule one_by_one = {"dynamic", 1}; // as in X7
+    return {{SEQ, 0, 1, equal_parts, 0, {}, {}},
+            {CLASS_SEQ, 1, 1, equal_parts, 0, {}, {}},
+            {CLASSES, 1, REFERENCE_THREADS, one_by_one, 0, {}, {}},
+            {IMAGES, 0, REFERENCE_THREADS, one_by_one, 0, {}, {}}};
+}
+
+/// Lists the configurations of X8: the sequential reference, then all the schedules with
+/// REFERENCE_THREADS threads.
 /// @return the configurations, not measured yet
 std::vector<Configuration> make_schedules() {
-    const int threads = 4;
+    const int threads = REFERENCE_THREADS;
     const Schedule equal_parts = {"static", 0};
     // Only static has a different meaning without a chunk: equal parts. For dynamic and guided the
     // runtime then uses a chunk of 1, which is already in the list.
@@ -219,6 +245,97 @@ void print_results(const std::vector<Configuration> &configurations) {
     }
 }
 
+/// Reads the boxes of the images of a file.
+/// @param data beginning of the path, which ends with _boxes.csv
+/// @return the boxes of each image, at least one image
+/// @throws std::runtime_error if the file cannot be read, has a wrong line or has no boxes
+/// @throws std::bad_alloc if there is not enough memory
+std::vector<std::vector<Box>> read_images(const std::string &data) {
+    std::vector<std::vector<Box>> images = read_boxes(data + "_boxes.csv");
+    if (images.empty()) throw std::runtime_error("no boxes in " + data + "_boxes.csv");
+    return images;
+}
+
+/// Converts the boxes of some images to the layout that NMS uses.
+/// @param images the boxes of each image
+/// @return the same boxes as SoA
+/// @throws std::bad_alloc if there is not enough memory
+std::vector<Boxes> convert(const std::vector<std::vector<Box>> &images) {
+    std::vector<Boxes> converted;
+    for (const std::vector<Box> &image: images)
+        converted.push_back(to_soa(image));
+    return converted;
+}
+
+/// Computes the mean number of boxes of some images.
+/// @param images the boxes of each image, at least one image
+/// @return the mean
+double mean_boxes(const std::vector<Boxes> &images) {
+    std::size_t boxes = 0;
+    for (const Boxes &image: images)
+        boxes += image.x1.size();
+    return static_cast<double>(boxes) / images.size();
+}
+
+/// Measures the two steps that prepare the images of a file and the sequential NMS, writes the CSV
+/// file if one is given and prints the times. This is X28.
+/// @param data beginning of the path of the file
+/// @param passes how many times a measured run of NMS elaborates the images
+/// @param repetitions number of recorded runs of each step
+/// @param csv the CSV file, if any
+/// @throws std::exception for a file that cannot be used and if there is not enough memory
+void measure_preprocessing(const std::string &data, const int passes, const int repetitions,
+                           std::optional<CsvWriter> &csv) {
+    std::vector<std::vector<Box>> boxes;
+    const std::vector<RunTime> reading = measure(repetitions, [&] { boxes = read_images(data); });
+    std::vector<Boxes> images;
+    const std::vector<RunTime> conversion = measure(repetitions, [&] { images = convert(boxes); });
+    long long kept = 0;
+    const std::vector<RunTime> nms = measure(repetitions, [&] {
+        kept = 0;
+        for (int pass = 0; pass < passes; pass++) {
+            for (const Boxes &image: images)
+                kept += greedy_seq_soa(image, THRESHOLD).size();
+        }
+    });
+
+    const int count = images.size();
+    // Common to all the rows of the CSV file.
+    const CsvRow common = {{"exp", "X28"}, {"problem", "nms"}, {"p_req", "1"}, {"n_or_size", to_text(mean_boxes(images))}, {"p_actual", "1"}, {"dataset", dataset_name(data)}};
+    std::printf("build %s, %s\n", BUILD_NAME, COMPILER_NAME);
+    std::printf("X28: %s, %d images of %.1f boxes on average\n", data.c_str(), count,
+                mean_boxes(images));
+    std::printf("%-16s %6s %24s %24s\n", "step", "passes", "median ms, one pass",
+                "95% CI ms, one pass");
+
+    // Prints the times of a step and writes its rows, with the values that only this step has.
+    const auto report = [&](const char* name, const std::vector<RunTime> &times,
+                            const int step_passes, const CsvRow &other_values) {
+        std::vector<double> pass_ms; // time of one pass on the images
+        for (std::size_t rep = 0; rep < times.size(); rep++) {
+            pass_ms.push_back(times[rep].wall_s * 1000.0 / step_passes);
+            if (!csv) continue;
+            CsvRow row = common;
+            row.insert(other_values.begin(), other_values.end());
+            row["variant"] = name;
+            row["batch"] = std::to_string(count * step_passes);
+            row["rep"] = std::to_string(rep);
+            row["wall_s"] = to_text(times[rep].wall_s);
+            row["cpu_s"] = to_text(times[rep].cpu_s);
+            csv->write(row);
+        }
+        const Stats stats = summarize(pass_ms);
+        std::printf("%-16s %6d %24.3f   [%9.3f, %9.3f]\n", name, step_passes, stats.median,
+                    stats.ci_low, stats.ci_high);
+    };
+    report("read_boxes", reading, 1, {});
+    report("to_soa", conversion, 1, {});
+    report("greedy_seq_soa", nms, passes,
+           {{"nt", to_text(THRESHOLD)},
+            {"layout", "soa"},
+            {"kept", to_text(static_cast<double>(kept) / passes / count)}});
+}
+
 /// Measures all the configurations of an experiment, writes the CSV file if one is given and prints
 /// the times.
 /// @param argc number of arguments, as in main
@@ -229,6 +346,7 @@ void run(const int argc, char** argv) {
     // 64 images can be divided equally among 1, 2, 4, ... 32 threads.
     const Options options(argc, argv,
                           {{"exp", "X7"},
+                           {"data", ""},
                            {"boxes", "10000"},
                            {"classes", "80"},
                            {"images", "64"},
@@ -238,34 +356,56 @@ void run(const int argc, char** argv) {
                            {"seed", "1"},
                            {"csv", ""}});
     const std::string experiment = options.text("exp");
-    if (experiment != "X7" && experiment != "X8")
+    const std::string data = options.text("data");
+    if (experiment == "X27" || experiment == "X28") {
+        if (data.empty()) throw std::invalid_argument(experiment + " needs --data");
+        options.refuse({"boxes", "classes", "images", "seed", "max-threads"}, "in " + experiment);
+    } else if (experiment == "X7" || experiment == "X8") {
+        options.refuse({"data"}, "in " + experiment);
+    } else {
         throw std::invalid_argument("unknown experiment '" + experiment + "'");
+    }
     SceneOptions scene_options;
     scene_options.boxes = options.integer("boxes");
     scene_options.classes = options.integer("classes");
     scene_options.seed = options.integer("seed");
-    const int image_count = options.integer("images");
     const int passes = options.integer("passes");
     const int repetitions = options.integer("reps");
-    const int max_threads = options.integer("max-threads");
-    std::vector<Configuration> configurations =
-        experiment == "X7" ? make_strategies(max_threads) : make_schedules();
+    std::vector<Configuration> configurations;
+    if (experiment == "X7")
+        configurations = make_strategies(options.integer("max-threads"));
+    else if (experiment == "X8")
+        configurations = make_schedules();
+    else
+        configurations = make_real(); // X27
     std::optional<CsvWriter> csv = open_csv(options.text("csv"));
+    if (experiment == "X28") {
+        measure_preprocessing(data, passes, repetitions, csv);
+        return;
+    }
 
-    const std::vector<Boxes> images = make_scenes(scene_options, image_count);
+    const std::vector<Boxes> images = data.empty()
+                                          ? make_scenes(scene_options, options.integer("images"))
+                                          : convert(read_images(data));
+    const int image_count = images.size();
     check_results(configurations, images);
 
     // Common to all the rows of the CSV file.
-    const CsvRow common = {{"exp", experiment},
-                           {"problem", "nms"},
-                           {"n_or_size", std::to_string(scene_options.boxes)},
-                           {"classes", std::to_string(scene_options.classes)},
-                           {"batch", std::to_string(image_count * passes)},
-                           {"nt", to_text(THRESHOLD)},
-                           {"layout", "soa"},
-                           {"dataset", "synthetic"},
-                           {"seed", std::to_string(scene_options.seed)},
-                           {"diff", "0"}}; // checked above: otherwise the program stops
+    CsvRow common = {{"exp", experiment},
+                     {"problem", "nms"},
+                     {"batch", std::to_string(image_count * passes)},
+                     {"nt", to_text(THRESHOLD)},
+                     {"layout", "soa"},
+                     {"diff", "0"}}; // checked above: otherwise the program stops
+    if (data.empty()) {
+        common["n_or_size"] = std::to_string(scene_options.boxes);
+        common["classes"] = std::to_string(scene_options.classes);
+        common["dataset"] = "synthetic";
+        common["seed"] = std::to_string(scene_options.seed);
+    } else {
+        common["n_or_size"] = to_text(mean_boxes(images));
+        common["dataset"] = dataset_name(data);
+    }
 
     const int count = configurations.size();
     // Every round runs all the configurations. The first rounds are warm-up.
@@ -321,9 +461,13 @@ void run(const int argc, char** argv) {
     }
 
     std::printf("build %s, %s\n", BUILD_NAME, COMPILER_NAME);
-    std::printf("%s: %d images of %d boxes and %d classes, elaborated %d times in a run\n",
-                experiment.c_str(), image_count, scene_options.boxes, scene_options.classes,
-                passes);
+    if (data.empty())
+        std::printf("%s: %d images of %d boxes and %d classes, elaborated %d times in a run\n",
+                    experiment.c_str(), image_count, scene_options.boxes, scene_options.classes,
+                    passes);
+    else
+        std::printf("%s: %s, %d images of %.1f boxes on average, elaborated %d times in a run\n",
+                    experiment.c_str(), data.c_str(), image_count, mean_boxes(images), passes);
     print_results(configurations);
 }
 

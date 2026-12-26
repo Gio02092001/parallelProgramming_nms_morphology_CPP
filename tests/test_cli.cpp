@@ -66,6 +66,17 @@ int main() {
     CHECK(is_rejected({"--reps", "5", "--reps", "6"}));   // given twice
     CHECK(is_rejected({"--reps", "5", "--extra", "1"}));  // the last pair is read
 
+    // refuse() looks at the names on the command line, not at the values: 10 is also the default.
+    const Options ten = read_options({"--reps", "10"});
+    ten.refuse({"threads", "csv"}, "here");
+    bool refused = false;
+    try {
+        ten.refuse({"threads", "reps"}, "here");
+    } catch (const std::invalid_argument &) {
+        refused = true;
+    }
+    CHECK(refused);
+
     // An option that the program did not declare is an error of the program.
     bool undeclared = false;
     try {

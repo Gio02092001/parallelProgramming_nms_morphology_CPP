@@ -1,8 +1,12 @@
 #pragma once
 
 #include <algorithm>
+#include <cstddef>
+#include <string>
 #include <vector>
 
+#include "nms/box.hpp"
+#include "nms/box_file.hpp"
 #include "nms/boxes.hpp"
 #include "nms/scene.hpp"
 #include "nms/soft.hpp"
@@ -31,6 +35,30 @@ inline std::vector<Boxes> make_scenes(SceneOptions scene_options, const int coun
         scene_options.seed++;
     }
     return scenes;
+}
+
+/// Reads the images written by make_scenes or by scripts/make_real_boxes.py.
+/// @param prefix beginning of the two paths: PREFIX_boxes.csv and PREFIX_objects.csv
+/// @return the boxes and the real objects of each image
+/// @throws std::runtime_error if a file cannot be read or has a wrong line
+/// @throws std::bad_alloc if there is not enough memory
+inline std::vector<Scene> read_scenes(const std::string &prefix) {
+    const std::vector<std::vector<Box>> boxes = read_boxes(prefix + "_boxes.csv");
+    const std::vector<std::vector<Box>> objects = read_boxes(prefix + "_objects.csv");
+    // An empty image at the end leaves no line in its file, so one list can be shorter.
+    std::vector<Scene> scenes(std::max(boxes.size(), objects.size()));
+    for (std::size_t i = 0; i < boxes.size(); i++)
+        scenes[i].boxes = boxes[i];
+    for (std::size_t i = 0; i < objects.size(); i++)
+        scenes[i].objects = objects[i];
+    return scenes;
+}
+
+/// Names the images read from a file, for the column dataset of the CSV files.
+/// @param prefix beginning of the paths of the files, e.g. data/raw/voc_yolo
+/// @return the prefix without the folders, e.g. voc_yolo
+inline std::string dataset_name(const std::string &prefix) {
+    return prefix.substr(prefix.rfind('/') + 1);
 }
 
 /// Takes only the positions from the result of Soft-NMS, so that all the versions have the same

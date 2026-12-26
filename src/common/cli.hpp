@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <string>
 #include <system_error>
+#include <vector>
 
 /// Converts a text to a positive integer.
 /// @param text only digits, e.g. "16"
@@ -35,7 +36,6 @@ class Options {
     Options(const int argc, const char* const* argv,
             const std::map<std::string, std::string> &defaults)
         : values(defaults) {
-        std::set<std::string> given;
         for (int i = 1; i < argc; i += 2) {
             const std::string option = argv[i];
             if (option.rfind("--", 0) != 0 || values.count(option.substr(2)) == 0) {
@@ -45,7 +45,7 @@ class Options {
             if (value.empty() || value.rfind("--", 0) == 0) {
                 throw std::invalid_argument("missing value for '" + option + "'");
             }
-            if (!given.insert(option).second) {
+            if (!given.insert(option.substr(2)).second) {
                 throw std::invalid_argument("'" + option + "' is given twice");
             }
             values[option.substr(2)] = value;
@@ -65,6 +65,18 @@ class Options {
     /// @throws std::out_of_range if name is not among the defaults, a mistake in the program
     int integer(const std::string &name) const { return parse_positive(text(name)); }
 
+    /// Refuses the options that would have no effect, so that the user cannot think that they had.
+    /// @param names names of the options, without "--"
+    /// @param reason when they have no effect, e.g. "with --data"
+    /// @throws std::invalid_argument if one of them is on the command line
+    void refuse(const std::vector<std::string> &names, const std::string &reason) const {
+        for (const std::string &name: names) {
+            if (given.count(name) > 0)
+                throw std::invalid_argument("'--" + name + "' has no effect " + reason);
+        }
+    }
+
   private:
     std::map<std::string, std::string> values;
+    std::set<std::string> given; // names of the options on the command line
 };

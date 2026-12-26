@@ -19,6 +19,8 @@ add_executable(make_scenes make_scenes.cpp)
 target_link_libraries(make_scenes PRIVATE pp_flags)
 # A small run: the program fails if it cannot write the files.
 pp_add_run(make_scenes_smoke make_scenes --boxes 100 --images 2 --out smoke_scene)
+# ctest runs it before the tests that read its files, also when only one of them is chosen.
+set_tests_properties(make_scenes_smoke PROPERTIES FIXTURES_SETUP smoke_scene)
 
 add_executable(nms_bench nms_bench.cpp)
 target_link_libraries(nms_bench PRIVATE pp_flags)
@@ -65,6 +67,13 @@ pp_add_run(nms_strategies_x7_smoke nms_strategies
     --exp X7 --boxes 1000 --images 4 --max-threads 2 --reps 1)
 pp_add_run(nms_strategies_x8_smoke nms_strategies
     --exp X8 --boxes 1000 --images 2 --reps 1)
+# The same with images read from a file: those that make_scenes_smoke writes.
+foreach(exp X27 X28)
+    string(TOLOWER ${exp} name)
+    pp_add_run(nms_strategies_${name}_smoke nms_strategies
+        --exp ${exp} --data smoke_scene --passes 2 --reps 1)
+    set_tests_properties(nms_strategies_${name}_smoke PROPERTIES FIXTURES_REQUIRED smoke_scene)
+endforeach()
 
 add_executable(nms_locks nms_locks.cpp)
 target_link_libraries(nms_locks PRIVATE pp_flags)
@@ -76,6 +85,9 @@ target_link_libraries(nms_quality PRIVATE pp_flags)
 # A short run of all the versions. It only shows that the program works: the versions and the
 # metrics have their own tests.
 pp_add_run(nms_quality_smoke nms_quality --boxes 1000 --images 2 --reps 2)
+# The same with images read from a file: those that make_scenes_smoke writes.
+pp_add_run(nms_quality_data_smoke nms_quality --data smoke_scene --reps 2)
+set_tests_properties(nms_quality_data_smoke PROPERTIES FIXTURES_REQUIRED smoke_scene)
 
 add_executable(nms_relaxed nms_relaxed.cpp)
 target_link_libraries(nms_relaxed PRIVATE pp_flags)

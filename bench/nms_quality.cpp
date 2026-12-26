@@ -1,14 +1,19 @@
 // Quality of the versions of NMS whose result can differ from the sequential one (experiment X14).
 // It does not measure times.
 // Usage: nms_quality [--boxes N] [--images I] [--reps R] [--threads P] [--seed S] [--csv FILE]
-// Each version runs on I scenes of N boxes and is compared with two references:
+//        nms_quality --data PREFIX [--reps R] [--threads P] [--csv FILE]
+// Each version runs on I scenes of N boxes, or on the images of PREFIX_boxes.csv with the objects
+// of PREFIX_objects.csv, and is compared with two references:
 // - a sequential version: greedy NMS with the same threshold or, for Matrix NMS, Soft-NMS. The
 //   columns extra, missing and jaccard say how different the kept boxes are;
 // - the real objects of the scene: precision, recall and average precision (AP).
+// The images of a file are evaluated together, as if they were one scene: the AP needs the
+// detections of all the images, and one real image has only a few objects.
 // The result of the optimistic version can change from run to run, so it runs R times on each
 // scene. The others always give the same result and run once. There is one row for each run.
 // Without --csv only the means are printed.
 
+#include <cstddef>
 #include <cstdio>
 #include <exception>
 #include <functional>
@@ -109,23 +114,53 @@ std::vector<Version> make_versions(const int repetitions) {
     return versions;
 }
 
-/// Compares the result of one run with the two references.
-/// @param scene the input of NMS and the real objects
-/// @param kept the boxes kept in this run, with their final scores
-/// @param reference positions of the boxes kept by the sequential reference
-/// @return number of kept boxes, differences and quality
+/// Counts the boxes of some images.
+/// @param images the images
+/// @return the number of boxes of all the images together
+int count_boxes(const std::vector<Scene> &images) {
+    int boxes = 0;
+    for (const Scene &image: images)
+        boxes += image.boxes.size();
+    return boxes;
+}
+
+/// Numbers the kept boxes of some images as if the images were one after the other.
+/// @param images the inputs of NMS
+/// @param kept the boxes kept in each image
+/// @return their positions among the boxes of all the images
 /// @throws std::bad_alloc if there is not enough memory
-Result evaluate(const Scene &scene, const std::vector<ScoredBox> &kept,
-                const std::vector<int> &reference) {
+std::vector<int> global_positions(const std::vector<Scene> &images,
+                                  const std::vector<std::vector<ScoredBox>> &kept) {
     std::vector<int> positions;
-    std::vector<Box> detections;
-    for (const ScoredBox &box: kept) {
-        positions.push_back(box.position);
-        detections.push_back(scene.boxes[box.position]);
-        detections.back().score = box.score; // Soft-NMS and Matrix NMS change it
+    int first = 0; // position of the first box of the image
+    for (std::size_t i = 0; i < images.size(); i++) {
+        for (const ScoredBox &box: kept[i])
+            positions.push_back(first + box.position);
+        first += images[i].boxes.size();
     }
-    return {static_cast<int>(kept.size()), compare_kept(positions, reference),
-            measure_quality({detections}, {scene.objects})};
+    return positions;
+}
+
+/// Compares the result of one run with the two references.
+/// @param images the inputs of NMS and the real objects
+/// @param kept the boxes kept in each image in this run, with their final scores
+/// @param reference result of global_positions for the sequential reference
+/// @return number of kept boxes, differences and quality, over all the images
+/// @throws std::bad_alloc if there is not enough memory
+Result evaluate(const std::vector<Scene> &images, const std::vector<std::vector<ScoredBox>> &kept,
+                const std::vector<int> &reference) {
+    std::vector<std::vector<Box>> detections(images.size());
+    std::vector<std::vector<Box>> objects;
+    for (std::size_t i = 0; i < images.size(); i++) {
+        for (const ScoredBox &box: kept[i]) {
+            detections[i].push_back(images[i].boxes[box.position]);
+            detections[i].back().score = box.score; // Soft-NMS and Matrix NMS change it
+        }
+        objects.push_back(images[i].objects);
+    }
+    const std::vector<int> positions = global_positions(images, kept);
+    return {static_cast<int>(positions.size()), compare_kept(positions, reference),
+            measure_quality(detections, objects)};
 }
 
 /// Computes the mean of one number over all the runs of a version.
@@ -170,7 +205,8 @@ void print_results(const std::vector<Version> &versions) {
 void run(const int argc, char** argv) {
     // The same 10 scenes as nms_speedup with 10 000 boxes, and as many threads as physical cores.
     const Options options(argc, argv,
-                          {{"boxes", "10000"},
+                          {{"data", ""},
+                           {"boxes", "10000"},
                            {"images", "10"},
                            {"reps", "10"},
                            {"threads", "4"},
@@ -179,14 +215,20 @@ void run(const int argc, char** argv) {
     SceneOptions scene_options;
     scene_options.boxes = options.integer("boxes");
     scene_options.seed = options.integer("seed");
-    const int images = options.integer("images");
+    const std::string data = options.text("data");
+    if (!data.empty()) options.refuse({"boxes", "images", "seed"}, "with --data");
+    // The versions are evaluated once on all the images of a file, or once on each scene.
+    const int evaluations = data.empty() ? options.integer("images") : 1;
     const int threads = options.integer("threads");
     std::vector<Version> versions = make_versions(options.integer("reps"));
     std::optional<CsvWriter> csv = open_csv(options.text("csv"));
 
-    for (int image = 0; image < images; image++) {
-        const Scene scene = make_scene(scene_options);
-        const Boxes boxes = to_soa(scene.boxes);
+    for (int evaluation = 0; evaluation < evaluations; evaluation++) {
+        const std::vector<Scene> images =
+            data.empty() ? std::vector<Scene>{make_scene(scene_options)} : read_scenes(data);
+        std::vector<Boxes> inputs;
+        for (const Scene &image: images)
+            inputs.push_back(to_soa(image.boxes));
         std::vector<int> expected; // the boxes kept by the last sequential reference
         for (Version &version: versions) {
             const int requested = version.sequential ? 1 : threads;
@@ -196,27 +238,34 @@ void run(const int argc, char** argv) {
                 // This also wakes the threads, which are awake in the timed programs too. If some
                 // of them started late, the optimistic version could give another result.
                 const int actual = set_threads(requested);
-                const std::vector<ScoredBox> kept = version.nms(boxes);
-                if (version.sequential) expected = positions_of(kept);
-                const Result result = evaluate(scene, kept, expected);
+                std::vector<std::vector<ScoredBox>> kept;
+                for (const Boxes &boxes: inputs)
+                    kept.push_back(version.nms(boxes));
+                if (version.sequential) expected = global_positions(images, kept);
+                const Result result = evaluate(images, kept, expected);
                 version.results.push_back(result);
                 if (!csv) continue;
 
                 CsvRow row = {{"exp", "X14"},
                               {"variant", version.name},
                               {"problem", "nms"},
-                              {"n_or_size", std::to_string(scene_options.boxes)},
-                              {"classes", std::to_string(scene_options.classes)},
+                              {"n_or_size", std::to_string(count_boxes(images))},
                               {"p_req", std::to_string(requested)},
                               {"p_actual", std::to_string(actual)},
                               {"layout", "soa"},
-                              {"dataset", "synthetic"},
-                              {"seed", std::to_string(scene_options.seed)},
                               {"rep", std::to_string(rep)},
                               {"kept", std::to_string(result.kept)},
                               {"precision", to_text(result.quality.precision)},
                               {"recall", to_text(result.quality.recall)},
                               {"ap", to_text(result.quality.ap)}};
+                if (data.empty()) {
+                    row["dataset"] = "synthetic";
+                    row["classes"] = std::to_string(scene_options.classes);
+                    row["seed"] = std::to_string(scene_options.seed);
+                } else {
+                    row["dataset"] = dataset_name(data);
+                    row["batch"] = std::to_string(images.size());
+                }
                 if (version.threshold > 0.0) row["nt"] = to_text(version.threshold);
                 if (version.side > 0) row["block"] = std::to_string(version.side);
                 if (!version.sequential) { // these columns are empty for the references
@@ -234,7 +283,11 @@ void run(const int argc, char** argv) {
     }
 
     std::printf("build %s, %s\n", BUILD_NAME, COMPILER_NAME);
-    std::printf("%d scenes of %d boxes, %d threads\n", images, scene_options.boxes, threads);
+    if (data.empty())
+        std::printf("%d scenes of %d boxes, %d threads\n", evaluations, scene_options.boxes,
+                    threads);
+    else
+        std::printf("%s, %d threads\n", data.c_str(), threads);
     print_results(versions);
 }
 
