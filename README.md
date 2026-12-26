@@ -78,6 +78,7 @@ for `false_sharing`.
 
 The input of the NMS programs is synthetic: scenes of boxes with known objects. The same
 options and seed always give the same boxes, so the scenes are not stored in the repository.
+`nms_quality` and `nms_strategies` can also read real boxes with `--data` (see "Real boxes").
 
 | Program | What it does | Official data |
 |---|---|---|
@@ -92,9 +93,9 @@ options and seed always give the same boxes, so the scenes are not stored in the
 | `bench/nms_quality` | how much the result of the relaxed versions differs from the sequential one, and their precision, recall and AP | `results/X14.csv` |
 | `bench/nms_relaxed` | time of the versions measured by `nms_quality`, with 1 and 4 threads | `results/X5.csv` |
 | `bench/nms_speedup` | speedup of the exact parallel versions over the sequential one, for each number of threads and with other IoU thresholds (`--threshold`) | `results/X5.csv`, `results/X6.csv`, `results/X12.csv` (`novec` build) |
-| `scripts/run_nms_grid.sh` | runs the long measurements one after the other, which takes a whole night; after an interruption the same command continues | `results/X5.csv` to `X8.csv`, `X10.csv` to `X15.csv` |
+| `scripts/run_nms_grid.sh` | runs the long measurements one after the other, which takes a whole night; after an interruption the same command continues. The real boxes must be in `data/raw` | `results/X5.csv` to `X8.csv`, `X10.csv` to `X15.csv`, `X27.csv`, `X28.csv` |
 | `bench/nms_weak` | weak scaling: time and scaled speedup when the work grows with the threads, with more images or with a larger scene | `results/X15.csv` |
-| `bench/nms_strategies` | speedup and load imbalance when the threads share the inner loop, the classes or the images (`--exp X7`), and with each schedule (`--exp X8`) | `results/X7.csv`, `results/X8.csv` |
+| `bench/nms_strategies` | speedup and load imbalance when the threads share the inner loop, the classes or the images (`--exp X7`), and with each schedule (`--exp X8`); classes and images on real boxes (`--exp X27`), and time to prepare these boxes (`--exp X28`) | `results/X7.csv`, `results/X8.csv`, `results/X27.csv`, `results/X28.csv` |
 | `bench/sync_cost` | time of one shared update with `reduction`, `atomic` and `critical` | `results/X10.csv` |
 | `scripts/plot_nms_blocks.py` | table and plot of the times of `nms_blocks` | `results/plots/nms_blocks.pdf` |
 
@@ -111,6 +112,27 @@ long enough. `nms_strategies` has `--images` and `--passes` instead: it elaborat
 many times. In `nms_weak --group images` `--batch` is the number of images for each thread.
 In `sync_cost` `--batch` is the number of times that the loop is repeated, 100 times more with
 `reduction`. Every benchmark that measures times checks its results and stops if one is wrong.
+
+### Real boxes
+
+Two scripts prepare real inputs: boxes of object detectors, saved before their final NMS, and the
+real objects of the images. Nothing they write is in the repository.
+
+```bash
+python3 scripts/get_real_data.py               # downloads about 370 MB to data/raw
+python scripts/make_real_boxes.py              # needs torch and torchvision; downloads 168 MB more
+build-clang-vec/bench/nms_quality --data data/raw/coco_frcnn
+build-clang-vec/bench/nms_strategies --exp X27 --data data/raw/coco_frcnn
+```
+
+`--data` is the beginning of the names of two files, which end with `_boxes.csv` and
+`_objects.csv`. `bench/make_scenes` writes synthetic scenes in the same format.
+
+| Name | Images | Boxes |
+|---|---|---|
+| `coco_frcnn` | COCO val2017 | Faster R-CNN, computed and published by Hosang et al. (CVPR 2017) |
+| `voc_frcnn` | Pascal VOC 2007 test | Faster R-CNN of torchvision, trained on COCO |
+| `voc_yolo` | Pascal VOC 2007 test | YOLOv3-tiny, trained on COCO |
 
 ## Common tools
 
@@ -144,6 +166,6 @@ Planned layout: a folder appears in the repository with its first file.
 | `results` | measurements (CSV) and plots |
 
 Public datasets are not stored in the repository because of their size:
-`scripts/` will hold the programs that download them.
+the programs in `scripts/` download them.
 
 Claude Code was used during development.

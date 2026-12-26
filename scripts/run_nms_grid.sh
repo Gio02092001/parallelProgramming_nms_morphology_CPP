@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Run the long measurements of NMS one after the other (experiments X5 to X8 and X10 to X15).
+# Run the long measurements of NMS one after the other (experiments X5 to X8, X10 to X15,
+# X27 and X28).
 # Usage: bash scripts/run_nms_grid.sh [DIVISOR]
 # Without DIVISOR it adds the times to the CSV files in results. With DIVISOR, e.g. 1000, it is a
 # quick trial: smaller batches, one repetition, and everything goes in build-nms-grid-trial.
@@ -142,6 +143,29 @@ measure X15_images 10 clang-vec/nms_weak \
     --group images --boxes 2000 --batch "$(scaled 50000)" --max-threads 8
 measure X15_scene 10 clang-vec/nms_weak \
     --group scene --boxes 10000 --batch "$(scaled 5120)" --max-threads 8
+
+# X14, X27 and X28 on real boxes, which get_real_data.py and make_real_boxes.py prepare. X27 also
+# has synthetic images with as many boxes as those of COCO, so that only the kind of boxes changes.
+# The programs read copies on the Linux disk: reading from /mnt/c takes longer.
+boxes="$(mktemp -d)" || exit 1
+trap 'rm -rf "$boxes"' EXIT
+"$root/build-clang-vec/bench/make_scenes" --boxes 350 --images 100 --out "$boxes/synthetic_350" ||
+    exit 1
+measure X27_synthetic_350 10 clang-vec/nms_strategies \
+    --exp X27 --data "$boxes/synthetic_350" --passes "$(scaled 5000)"
+# Name of the images and passes in a measured run.
+for run in coco_frcnn:4400 voc_frcnn:3000 voc_yolo:5500; do
+    IFS=: read -r name passes <<< "$run"
+    if ! cp "$root/data/raw/${name}_boxes.csv" "$root/data/raw/${name}_objects.csv" "$boxes"; then
+        failed+=("$name")
+        continue
+    fi
+    measure "X14_$name" 10 clang-vec/nms_quality --data "$boxes/$name"
+    measure "X27_$name" 10 clang-vec/nms_strategies \
+        --exp X27 --data "$boxes/$name" --passes "$(scaled "$passes")"
+    measure "X28_$name" 10 clang-vec/nms_strategies \
+        --exp X28 --data "$boxes/$name" --passes "$(scaled "$passes")"
+done
 
 if [[ ${#failed[@]} -gt 0 ]]; then
     echo "failed: ${failed[*]}" >&2
