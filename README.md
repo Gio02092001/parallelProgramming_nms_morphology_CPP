@@ -91,7 +91,8 @@ options and seed always give the same boxes, so the scenes are not stored in the
 | `bench/nms_matrix` | time of parallel greedy NMS with a suppression matrix, read by rows and by columns | `results/X13.csv` |
 | `bench/nms_quality` | how much the result of the relaxed versions differs from the sequential one, and their precision, recall and AP | `results/X14.csv` |
 | `bench/nms_relaxed` | time of the versions measured by `nms_quality`, with 1 and 4 threads | `results/X5.csv` |
-| `bench/nms_speedup` | speedup of the exact parallel versions over the sequential one, for each number of threads | `results/X5.csv`, `results/X12.csv` (`novec` build) |
+| `bench/nms_speedup` | speedup of the exact parallel versions over the sequential one, for each number of threads and with other IoU thresholds (`--threshold`) | `results/X5.csv`, `results/X6.csv`, `results/X12.csv` (`novec` build) |
+| `scripts/run_nms_grid.sh` | runs the long measurements one after the other, which takes a whole night; after an interruption the same command continues | `results/X5.csv` to `X8.csv`, `X10.csv` to `X14.csv` |
 | `bench/nms_strategies` | speedup and load imbalance when the threads share the inner loop, the classes or the images (`--exp X7`), and with each schedule (`--exp X8`) | `results/X7.csv`, `results/X8.csv` |
 | `bench/sync_cost` | time of one shared update with `reduction`, `atomic` and `critical` | `results/X10.csv` |
 | `scripts/plot_nms_blocks.py` | table and plot of the times of `nms_blocks` | `results/plots/nms_blocks.pdf` |
@@ -101,6 +102,7 @@ build-clang-vec/bench/make_scenes --boxes 1000 --out /tmp/scene      # /tmp/scen
 build-clang-vec/bench/nms_bench --boxes 1000 --batch 1000 --reps 6   # only prints the times
 bash scripts/run_nms_seq.sh /tmp/x4.csv 100                          # short trial; without 100 about half an hour
 python3 scripts/profile_nms.py /tmp/x3.csv --boxes 1000 --reps 1     # needs gperftools and valgrind
+bash scripts/run_nms_grid.sh 1000                                    # trial of the long measurements, not in results
 ```
 
 `--batch` is the number of scenes in a measured run: small scenes need many of them to last
