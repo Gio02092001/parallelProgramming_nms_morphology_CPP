@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the long measurements of NMS one after the other (experiments X5 to X8 and X10 to X14).
+# Run the long measurements of NMS one after the other (experiments X5 to X8 and X10 to X15).
 # Usage: bash scripts/run_nms_grid.sh [DIVISOR]
 # Without DIVISOR it adds the times to the CSV files in results. With DIVISOR, e.g. 1000, it is a
 # quick trial: smaller batches, one repetition, and everything goes in build-nms-grid-trial.
@@ -136,6 +136,12 @@ for run in 30:3700 70:1750; do
     measure "X6_inner_${run%:*}" 10 clang-vec/nms_speedup --group inner --boxes 10000 \
         --batch "$(scaled "${run#*:}")" --max-threads 4 --threshold "${run%:*}"
 done
+
+# X15: up to the logical processors. With images, the batch is that of each thread.
+measure X15_images 10 clang-vec/nms_weak \
+    --group images --boxes 2000 --batch "$(scaled 50000)" --max-threads 8
+measure X15_scene 10 clang-vec/nms_weak \
+    --group scene --boxes 10000 --batch "$(scaled 5120)" --max-threads 8
 
 if [[ ${#failed[@]} -gt 0 ]]; then
     echo "failed: ${failed[*]}" >&2

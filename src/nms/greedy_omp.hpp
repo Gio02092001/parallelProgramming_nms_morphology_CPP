@@ -85,12 +85,15 @@ inline std::vector<int> greedy_omp_soa(const Boxes &boxes, const float threshold
 /// @param serial_s if given, the time spent in the part done by one thread is added here, in
 ///        seconds. It does not include the sorting and the waits of the other threads
 /// @param parallel_sort true if the threads also share the sorting of the boxes
+/// @param region_s if given, the time spent in the parallel region is added here, in seconds. The
+///        rest of the time of the function is sequential, unless parallel_sort is true
 /// @return positions in the input of the kept boxes, from the highest score to the lowest
 /// @throws std::invalid_argument if block is not positive
 /// @throws std::bad_alloc if there is not enough memory
 inline std::vector<int> greedy_blocks_omp_soa(const Boxes &boxes, const float threshold,
                                               const int block, double* const serial_s = nullptr,
-                                              const bool parallel_sort = false) {
+                                              const bool parallel_sort = false,
+                                              double* const region_s = nullptr) {
     if (block < 1) throw std::invalid_argument("the block size must be positive");
     const std::vector<int> order =
         parallel_sort ? order_by_score_omp(boxes.score) : order_by_score(boxes.score);
@@ -101,6 +104,7 @@ inline std::vector<int> greedy_blocks_omp_soa(const Boxes &boxes, const float th
     // All the memory is allocated here, because an exception must not leave a parallel region.
     std::vector<int> kept(n);
     int kept_count = 0;
+    const double region_start = region_s != nullptr ? wall_time() : 0.0;
 #pragma omp parallel default(none) shared(order, sorted, suppressed, kept, kept_count, n, threshold, block, serial_s)
     {
         // Each thread has its own pointers, as in greedy_omp_soa.
@@ -153,6 +157,8 @@ inline std::vector<int> greedy_blocks_omp_soa(const Boxes &boxes, const float th
             begin = end;
         }
     }
+    if (region_s != nullptr)
+        *region_s += wall_time() - region_start;
 
     kept.resize(kept_count);
     return kept;

@@ -50,6 +50,14 @@ foreach(group inner blocks matrix soft)
         --group ${group} --boxes 1000 --batch 2 --max-threads 2 --reps 1)
 endforeach()
 
+add_executable(nms_weak nms_weak.cpp)
+target_link_libraries(nms_weak PRIVATE pp_flags)
+# A short run of each group: the program fails if a version keeps different boxes.
+foreach(group images scene)
+    pp_add_run(nms_weak_${group}_smoke nms_weak
+        --group ${group} --boxes 1000 --batch 2 --max-threads 2 --reps 1)
+endforeach()
+
 add_executable(nms_strategies nms_strategies.cpp)
 target_link_libraries(nms_strategies PRIVATE pp_flags)
 # A short run of each experiment: the program fails if a version keeps different boxes.

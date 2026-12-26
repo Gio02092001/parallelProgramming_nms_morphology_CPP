@@ -92,7 +92,8 @@ options and seed always give the same boxes, so the scenes are not stored in the
 | `bench/nms_quality` | how much the result of the relaxed versions differs from the sequential one, and their precision, recall and AP | `results/X14.csv` |
 | `bench/nms_relaxed` | time of the versions measured by `nms_quality`, with 1 and 4 threads | `results/X5.csv` |
 | `bench/nms_speedup` | speedup of the exact parallel versions over the sequential one, for each number of threads and with other IoU thresholds (`--threshold`) | `results/X5.csv`, `results/X6.csv`, `results/X12.csv` (`novec` build) |
-| `scripts/run_nms_grid.sh` | runs the long measurements one after the other, which takes a whole night; after an interruption the same command continues | `results/X5.csv` to `X8.csv`, `X10.csv` to `X14.csv` |
+| `scripts/run_nms_grid.sh` | runs the long measurements one after the other, which takes a whole night; after an interruption the same command continues | `results/X5.csv` to `X8.csv`, `X10.csv` to `X15.csv` |
+| `bench/nms_weak` | weak scaling: time and scaled speedup when the work grows with the threads, with more images or with a larger scene | `results/X15.csv` |
 | `bench/nms_strategies` | speedup and load imbalance when the threads share the inner loop, the classes or the images (`--exp X7`), and with each schedule (`--exp X8`) | `results/X7.csv`, `results/X8.csv` |
 | `bench/sync_cost` | time of one shared update with `reduction`, `atomic` and `critical` | `results/X10.csv` |
 | `scripts/plot_nms_blocks.py` | table and plot of the times of `nms_blocks` | `results/plots/nms_blocks.pdf` |
@@ -107,7 +108,8 @@ bash scripts/run_nms_grid.sh 1000                                    # trial of 
 
 `--batch` is the number of scenes in a measured run: small scenes need many of them to last
 long enough. `nms_strategies` has `--images` and `--passes` instead: it elaborates the same images
-many times. In `sync_cost` `--batch` is the number of times that the loop is repeated, 100 times more with
+many times. In `nms_weak --group images` `--batch` is the number of images for each thread.
+In `sync_cost` `--batch` is the number of times that the loop is repeated, 100 times more with
 `reduction`. Every benchmark that measures times checks its results and stops if one is wrong.
 
 ## Common tools
