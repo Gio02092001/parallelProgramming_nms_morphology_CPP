@@ -1,14 +1,17 @@
-// Speedup of the exact parallel versions of NMS with 1, 2, 4, ... threads (experiment X5, or X12
-// in the novec build, which measures the effect of SIMD).
+// Speedup of the exact parallel versions of NMS with 1, 2, 4, ... threads: experiment X5, or X6 if
+// the threshold is not 50, or X12 in the novec build, which measures the effect of SIMD.
 // Usage: nms_speedup [--group inner|blocks|matrix|soft] [--boxes N] [--batch B] [--reps R]
-//                    [--max-threads P] [--seed S] [--csv FILE]
+//                    [--threshold T] [--max-threads P] [--seed S] [--csv FILE]
 // One execution measures one group of versions, always together with its sequential reference.
 // The groups are separate because their times are very different, so each one needs its own batch.
 // One measured run elaborates B scenes of N boxes. Without --csv the times are only printed.
+// T is the largest IoU allowed between two kept boxes, in hundredths: 50 means 0.5. The group soft
+// does not use it and accepts only 50.
 // The group matrix needs N * N / 8 bytes: 1.25 GB with 100 000 boxes.
 
 #include <cstdio>
 #include <exception>
+#include <functional>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -26,9 +29,6 @@
 #include "nms/soft_omp.hpp"
 #include "scenes.hpp"
 
-// Largest IoU allowed between two kept boxes. Soft-NMS uses its default options instead.
-constexpr float THRESHOLD = 0.5f;
-
 // Boxes in a block. In experiment X9, with 100 000 boxes, this size has the shortest median time
 // with 4 threads, the number of physical cores.
 constexpr int BLOCK = 256;
@@ -36,7 +36,7 @@ constexpr int BLOCK = 256;
 // One version of NMS.
 struct Version {
     const char* name; // in the CSV file; _sort means that the threads also share the sorting
-    std::vector<int> (*nms)(const Boxes &);
+    std::function<std::vector<int>(const Boxes &)> nms;
 };
 
 // The versions that are measured together.
@@ -54,29 +54,31 @@ struct Configuration {
 
 /// Lists the versions of a group.
 /// @param name name of the group: inner, blocks, matrix or soft
+/// @param threshold largest IoU allowed between two kept boxes. Soft-NMS uses its default options
+///        instead
 /// @return the versions and their schedule
 /// @throws std::invalid_argument if the group does not exist
-Group make_group(const std::string &name) {
+Group make_group(const std::string &name, const float threshold) {
     const Version greedy = {"greedy_seq_soa",
-                            [](const Boxes &boxes) { return greedy_seq_soa(boxes, THRESHOLD); }};
+                            [=](const Boxes &boxes) { return greedy_seq_soa(boxes, threshold); }};
     // Equal parts for the threads, because all the iterations of a loop have the same cost.
     const Schedule equal_parts = {"static", 0};
     if (name == "inner") {
         return {equal_parts,
                 {greedy,
                  {"greedy_omp_soa",
-                  [](const Boxes &boxes) { return greedy_omp_soa(boxes, THRESHOLD); }}}};
+                  [=](const Boxes &boxes) { return greedy_omp_soa(boxes, threshold); }}}};
     }
     if (name == "blocks") {
         return {equal_parts,
                 {greedy,
                  {"greedy_blocks_omp_soa",
-                  [](const Boxes &boxes) {
-                      return greedy_blocks_omp_soa(boxes, THRESHOLD, BLOCK);
+                  [=](const Boxes &boxes) {
+                      return greedy_blocks_omp_soa(boxes, threshold, BLOCK);
                   }},
                  {"greedy_blocks_omp_soa_sort",
-                  [](const Boxes &boxes) {
-                      return greedy_blocks_omp_soa(boxes, THRESHOLD, BLOCK, nullptr, true);
+                  [=](const Boxes &boxes) {
+                      return greedy_blocks_omp_soa(boxes, threshold, BLOCK, nullptr, true);
                   }}}};
     }
     if (name == "matrix") {
@@ -84,8 +86,8 @@ Group make_group(const std::string &name) {
         return {{"dynamic", 16},
                 {greedy,
                  {"greedy_matrix_omp_soa",
-                  [](const Boxes &boxes) {
-                      return greedy_matrix_omp_soa(boxes, THRESHOLD, ReadOrder::ROWS);
+                  [=](const Boxes &boxes) {
+                      return greedy_matrix_omp_soa(boxes, threshold, ReadOrder::ROWS);
                   }}}};
     }
     if (name == "soft") {
@@ -182,11 +184,16 @@ void run(const int argc, char** argv) {
                            {"boxes", "10000"},
                            {"batch", "1"},
                            {"reps", "10"},
+                           {"threshold", "50"},
                            {"max-threads", "32"},
                            {"seed", "1"},
                            {"csv", ""}});
     const std::string group_name = options.text("group");
-    const Group group = make_group(group_name);
+    const int threshold = options.integer("threshold");
+    if (threshold > 100) throw std::invalid_argument("the threshold must be at most 100");
+    if (group_name == "soft" && threshold != 50)
+        throw std::invalid_argument("the group soft has no threshold: only 50 is accepted");
+    const Group group = make_group(group_name, threshold / 100.0f);
     SceneOptions scene_options;
     scene_options.boxes = options.integer("boxes");
     scene_options.seed = options.integer("seed");
@@ -205,8 +212,10 @@ void run(const int argc, char** argv) {
     const long long expected_kept = run_batch(group.versions[0], scenes, batch);
     const double kept_per_scene = static_cast<double>(expected_kept) / batch;
 
+    std::string experiment = threshold == 50 ? "X5" : "X6";
+    if (BUILD_NAME != std::string("vec")) experiment = "X12";
     // Common to all the rows of the CSV file.
-    CsvRow common = {{"exp", BUILD_NAME == std::string("vec") ? "X5" : "X12"},
+    CsvRow common = {{"exp", experiment},
                      {"problem", "nms"},
                      {"n_or_size", std::to_string(scene_options.boxes)},
                      {"classes", std::to_string(scene_options.classes)},
@@ -217,7 +226,7 @@ void run(const int argc, char** argv) {
                      {"kept", to_text(kept_per_scene)},
                      {"diff", "0"}}; // checked above: otherwise the program stops
     // Soft-NMS with the default options has no threshold.
-    if (group_name != "soft") common["nt"] = to_text(THRESHOLD);
+    if (group_name != "soft") common["nt"] = to_text(threshold / 100.0);
 
     const int count = configurations.size();
     // Every round runs all the configurations. The first rounds are warm-up.
