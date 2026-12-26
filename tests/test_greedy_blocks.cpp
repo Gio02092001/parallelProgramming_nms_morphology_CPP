@@ -37,18 +37,21 @@ void test_empty_blocks() {
     CHECK(rejected);
 }
 
-/// Checks the time of the sequential part: asking for it does not change the result, and it is
-/// added to the value already there.
+/// Checks the times of the sequential part and of the parallel region, which includes it: asking
+/// for them does not change the result, and they are added to the values already there.
 void test_serial_time() {
     const Boxes scene = exact_scenes().back();
     set_threads(4);
     double serial_s = 100.0;
+    double region_s = 100.0;
     const double start = wall_time();
-    const std::vector<int> kept = greedy_blocks_omp_soa(scene, 0.5f, 64, &serial_s);
+    const std::vector<int> kept =
+        greedy_blocks_omp_soa(scene, 0.5f, 64, &serial_s, false, &region_s);
     const double elapsed = wall_time() - start;
     CHECK(kept == greedy_seq_soa(scene, 0.5f));
     CHECK(serial_s > 100.0);
-    CHECK(serial_s - 100.0 < elapsed);
+    CHECK(region_s > serial_s);
+    CHECK(region_s - 100.0 < elapsed);
 }
 
 /// Checks the parallel version of greedy NMS with blocks.
